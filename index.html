@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Isotope Commutator — Stealth Puzzle</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="lab-shell">
+    <!-- Top Telemetry HUD -->
+    <header class="hud-bar" aria-label="Game Telemetry">
+      <div class="hud-brand">
+        <div class="brand-glyph" aria-hidden="true"></div>
+        <div class="brand-text">
+          <span class="brand-title">ISOTOPE COMMUTATOR</span>
+          <span id="hud-level-name" class="brand-sub">SECTOR 01 // HARMONIC DRIFT</span>
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric-card">
+          <span class="metric-label">SCORE</span>
+          <span id="hud-score" class="metric-value cyan">0000</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">CONTAINMENT</span>
+          <span id="hud-timer" class="metric-value amber">02:00</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">ISOTOPES</span>
+          <span id="hud-cores" class="metric-value green">0 / 3</span>
+        </div>
+        <div class="metric-card stealth-card">
+          <div class="stealth-header">
+            <span class="metric-label">STEALTH ALERT</span>
+            <span id="hud-alert-pct" class="stealth-pct">0%</span>
+          </div>
+          <div class="alert-track">
+            <div id="hud-alert-fill" class="alert-fill"></div>
+          </div>
+        </div>
+        <div class="metric-card surface-card">
+          <span class="metric-label">SURFACE</span>
+          <span id="hud-surface" class="surface-badge">STANDARD</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio (M)">
+          <span id="mute-label">SFX: ON</span>
+        </button>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (P)">
+          PAUSE
+        </button>
+        <button id="btn-restart" class="hud-btn restart-btn" type="button" title="Instant Restart (R)">
+          ↻ RESTART
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="1120" height="660" tabindex="0" aria-label="Isotope Commutator Game Arena"></canvas>
+
+      <!-- Bottom Quick Status / Controls Strip -->
+      <div class="controls-strip">
+        <div class="control-pill"><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move &amp; Glide</div>
+        <div class="control-pill"><kbd>Space</kbd> / <kbd>E</kbd> Switch Nearest Brush</div>
+        <div class="control-pill"><kbd>Mouse</kbd> Click Brush to Switch / Hold Floor to Guide</div>
+        <div class="control-pill"><kbd>R</kbd> Instant Restart</div>
+      </div>
+
+      <!-- Start Screen Overlay -->
+      <section id="overlay-start" class="overlay active" aria-labelledby="start-title">
+        <div class="modal-card">
+          <div class="modal-badge">CYCLOTRON STEALTH PUZZLE // MEDIUM</div>
+          <h1 id="start-title" class="modal-title">ISOTOPE COMMUTATOR</h1>
+          <p class="modal-desc">
+            Infiltrate the subterranean cyclotron rings, route live commutator current through
+            <strong>brush contact switches</strong>, collect unstable <strong>Isotope Cores</strong>,
+            and slip past sweeping radiation scanners to reach the extraction airlock.
+          </p>
+
+          <div class="briefing-grid">
+            <div class="brief-item">
+              <span class="brief-dot commutator"></span>
+              <div>
+                <strong>Rotating Commutators &amp; Brushes</strong>
+                <p>Engage or flip brush contacts (<kbd>Space</kbd>/<kbd>E</kbd> or Click) to tap live rotor segments, disabling laser gates and unlocking the exit.</p>
+              </div>
+            </div>
+            <div class="brief-item">
+              <span class="brief-dot cryo"></span>
+              <div>
+                <strong>Zero-Friction Cryo Bays</strong>
+                <p>Cyan MagLev floors have zero drag—thrust carefully and glide smoothly into cover.</p>
+              </div>
+            </div>
+            <div class="brief-item">
+              <span class="brief-dot grip"></span>
+              <div>
+                <strong>High-Friction Ceramic Zones</strong>
+                <p>Amber dampening pads arrest momentum immediately for tight stealth maneuvering.</p>
+              </div>
+            </div>
+            <div class="brief-item">
+              <span class="brief-dot scanner"></span>
+              <div>
+                <strong>Stealth Scanners &amp; Drones</strong>
+                <p>Stay behind shielding pillars. Reaching 100% alert or hitting an active laser triggers lockdown.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-start" class="primary-btn" type="button">INITIATE INFILTRATION</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay" aria-labelledby="pause-title">
+        <div class="modal-card compact">
+          <div class="modal-badge">SYSTEM STANDBY</div>
+          <h2 id="pause-title" class="modal-title">SIMULATION PAUSED</h2>
+          <p class="modal-desc">Cyclotron rotors and containment timers are suspended.</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-pause-restart" class="secondary-btn" type="button">RESTART SECTOR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="overlay-level-clear" class="overlay" aria-labelledby="clear-title">
+        <div class="modal-card compact">
+          <div class="modal-badge success">SECTOR CLEARED</div>
+          <h2 id="clear-title" class="modal-title">AIRLOCK BREACHED</h2>
+          <div id="clear-stats" class="stats-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-next-level" class="primary-btn" type="button">PROCEED TO SECTOR 02</button>
+            <button id="btn-replay-level" class="secondary-btn" type="button">REPLAY SECTOR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final Win Overlay -->
+      <section id="overlay-win" class="overlay" aria-labelledby="win-title">
+        <div class="modal-card">
+          <div class="modal-badge success">ALL SECTORS SECURED</div>
+          <h2 id="win-title" class="modal-title">ISOTOPE EXTRACTION COMPLETE</h2>
+          <p class="modal-desc">
+            You mastered the cyclotron commutator rings and extracted every isotope core without triggering facility lockdown.
+          </p>
+          <div id="win-stats" class="stats-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-win-restart" class="primary-btn" type="button">PLAY AGAIN</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Lose Overlay -->
+      <section id="overlay-lose" class="overlay" aria-labelledby="lose-title">
+        <div class="modal-card compact">
+          <div class="modal-badge danger">CONTAINMENT LOCKDOWN</div>
+          <h2 id="lose-title" class="modal-title">INFILTRATION FAILED</h2>
+          <p id="lose-reason" class="modal-desc">Security scanner lock-on detected.</p>
+          <div id="lose-stats" class="stats-grid"></div>
+          <div class="modal-actions">
+            <button id="btn-lose-retry" class="primary-btn" type="button">INSTANT RETRY [R]</button>
+            <button id="btn-lose-reset-all" class="secondary-btn" type="button">RESTART FROM SECTOR 01</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Classic script loading ensures full compatibility over both file:// and HTTP -->
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
