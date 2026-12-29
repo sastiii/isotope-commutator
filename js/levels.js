@@ -238,6 +238,26 @@
         { x: 28, y: 267, w: 272, h: 297, mode: "zero", label: "WEST ZONE · ZERO-FRICTION" },
         { x: 300, y: 267, w: 272, h: 297, mode: "high", label: "EAST ZONE · HIGH-FRICTION" },
       ],
+      splitLanes: [
+        {
+          id: "lane-w",
+          label: "WEST ROUTE",
+          color: "#2dd4bf",
+          points: [{ x: 300, y: 505 }, { x: 78, y: 505 }, { x: 78, y: 468 }, { x: 78, y: 180 }, { x: 300, y: 72 }],
+        },
+        {
+          id: "lane-e",
+          label: "EAST ROUTE",
+          color: "#f59e0b",
+          points: [{ x: 300, y: 505 }, { x: 522, y: 505 }, { x: 522, y: 468 }, { x: 522, y: 180 }, { x: 300, y: 72 }],
+        },
+        {
+          id: "lane-cross",
+          label: "CROSS-BUS",
+          color: "#38bdf8",
+          points: [{ x: 78, y: 468 }, { x: 522, y: 468 }],
+        },
+      ],
       destinations: [
         { x: 300, y: 72, r: 20, label: "N-PAD", color: "#38bdf8" },
         { x: 78, y: 468, r: 20, label: "W-PAD", color: "#2dd4bf" },
