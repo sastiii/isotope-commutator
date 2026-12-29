@@ -943,10 +943,15 @@ kbd {
     border-color var(--dur-med) var(--ease-lab),
     box-shadow var(--dur-med) var(--ease-lab);
 }
-.level-card:hover {
+.level-card:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: var(--cyan);
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(56, 189, 248, 0.25);
+}
+.level-card.is-locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
 }
 .level-card-top {
   display: flex;

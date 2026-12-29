@@ -319,17 +319,25 @@
       appState.logs.length + (appState.logs.length === 1 ? " entry" : " entries");
   }
 
+  function isLevelUnlocked(index) {
+    if (index <= 0) return true;
+    const prev = G0841.LEVELS[index - 1];
+    return Boolean(prev && appState.progress[prev.code]);
+  }
+
   function renderMenuCards() {
     dom.levelCardGrid.innerHTML = "";
     let completedCount = 0;
 
     G0841.LEVELS.forEach(function (lvl, idx) {
       const record = appState.progress[lvl.code];
+      const unlocked = isLevelUnlocked(idx);
       if (record) completedCount++;
 
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "level-card panel";
+      card.className = "level-card panel" + (unlocked ? "" : " is-locked");
+      card.disabled = !unlocked;
 
       const badgeClass =
         lvl.difficultyTone === "teal"
@@ -340,24 +348,32 @@
 
       const starsHtml = record
         ? "★".repeat(record.stars) + "☆".repeat(3 - record.stars)
-        : "☆☆☆";
+        : unlocked
+        ? "☆☆☆"
+        : "LOCKED";
+
+      const metaLeft = unlocked
+        ? lvl.chambers.length + " CHAMBERS &bull; PAR " + lvl.par
+        : "COMPLETE " + G0841.LEVELS[idx - 1].code + " TO UNLOCK";
 
       card.innerHTML =
         '<div class="level-card-top">' +
         '<span class="badge ' + badgeClass + '">' + lvl.code + "</span>" +
-        '<span class="badge badge-slate">' + lvl.difficulty + "</span>" +
+        '<span class="badge badge-slate">' + (unlocked ? lvl.difficulty : "Locked") + "</span>" +
         "</div>" +
         '<h3 class="level-card-title">' + lvl.title + "</h3>" +
         '<p class="level-card-desc">' + lvl.shortDesc + "</p>" +
         '<div class="level-card-meta">' +
-        "<span>" + lvl.chambers.length + " CHAMBERS &bull; PAR " + lvl.par + "</span>" +
+        "<span>" + metaLeft + "</span>" +
         '<span class="level-card-stars" title="Best rating">' + starsHtml + "</span>" +
         "</div>";
 
-      card.addEventListener("click", function () {
-        G0841.audio.playClick();
-        loadLevel(idx);
-      });
+      if (unlocked) {
+        card.addEventListener("click", function () {
+          G0841.audio.playClick();
+          loadLevel(idx);
+        });
+      }
 
       dom.levelCardGrid.appendChild(card);
     });
@@ -401,14 +417,14 @@
 
   function getNextPlayableLevelIndex() {
     for (let i = 0; i < G0841.LEVELS.length; i++) {
-      if (!appState.progress[G0841.LEVELS[i].code]) return i;
+      if (isLevelUnlocked(i) && !appState.progress[G0841.LEVELS[i].code]) return i;
     }
     return 0;
   }
 
   function loadLevel(index) {
     const lvl = G0841.LEVELS[index];
-    if (!lvl) return;
+    if (!lvl || !isLevelUnlocked(index)) return;
 
     closeModals();
     appState.view = "game";
