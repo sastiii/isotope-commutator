@@ -6,6 +6,10 @@
 
   let ctx = null;
   let enabled = true;
+  let musicTimer = null;
+  let musicGain = null;
+  let musicStep = 0;
+  const AMBIENT_NOTES = [110, 164.81, 196.0, 220.0, 196.0, 164.81, 146.83, 164.81];
 
   function ensureContext() {
     if (!enabled) return null;
@@ -17,7 +21,46 @@
     if (ctx.state === "suspended") {
       ctx.resume().catch(function () {});
     }
+    if (!musicTimer) {
+      startMusic();
+    }
     return ctx;
+  }
+
+  function startMusic() {
+    if (!enabled || !ctx || musicTimer) return;
+    if (!musicGain) {
+      musicGain = ctx.createGain();
+      musicGain.gain.setValueAtTime(0.022, ctx.currentTime);
+      musicGain.connect(ctx.destination);
+    }
+    const tickMusic = function () {
+      if (!enabled || !ctx || !musicGain) return;
+      const now = ctx.currentTime;
+      const freq = AMBIENT_NOTES[musicStep % AMBIENT_NOTES.length];
+      musicStep++;
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.55, now + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.75);
+      osc.connect(g);
+      g.connect(musicGain);
+      osc.start(now);
+      osc.stop(now + 1.8);
+    };
+    tickMusic();
+    musicTimer = global.setInterval(tickMusic, 1600);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      global.clearInterval(musicTimer);
+      musicTimer = null;
+    }
   }
 
   function playTone(opts) {
@@ -51,10 +94,16 @@
     },
     setEnabled: function (val) {
       enabled = Boolean(val);
+      if (!enabled) stopMusic();
+      else ensureContext();
     },
     toggle: function () {
       enabled = !enabled;
-      if (enabled) this.playClick();
+      if (!enabled) {
+        stopMusic();
+      } else {
+        this.playClick();
+      }
       return enabled;
     },
     playClick: function () {
