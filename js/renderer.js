@@ -983,6 +983,89 @@
     ctx.restore();
   }
 
+  /* ---------- LAYER 5C: DIRECT CURRENT (DC) BUS FLOW & INTERRUPTION ---------- */
+  function drawDcCurrentFlow(ctx, level, dcActive, t) {
+    const ring = level.rings[0];
+    if (!ring) return;
+
+    const rOuter = ring.r + 14;
+    const leftStart = 28;
+    const leftEnd = ring.cx - rOuter;
+    const rightStart = ring.cx + rOuter;
+    const rightEnd = 572;
+
+    ctx.save();
+
+    function drawBus(x1, x2, label, isPositive) {
+      ctx.beginPath();
+      ctx.moveTo(x1, CY);
+      ctx.lineTo(x2, CY);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = dcActive ? "rgba(16, 48, 44, 0.9)" : "rgba(38, 18, 26, 0.85)";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x1, CY);
+      ctx.lineTo(x2, CY);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = dcActive ? "#34d399" : "#fb7185";
+      if (!dcActive) ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (dcActive) {
+        const span = x2 - x1;
+        for (let i = 0; i < 3; i++) {
+          const prog = (t * 0.9 + i / 3) % 1;
+          const px = isPositive ? x1 + prog * span : x2 - prog * span;
+          ctx.beginPath();
+          ctx.arc(px, CY, 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = "#6ee7b7";
+          ctx.shadowColor = "#34d399";
+          ctx.shadowBlur = 8;
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+      } else {
+        const mx = (x1 + x2) / 2;
+        ctx.fillStyle = "#160c12";
+        ctx.fillRect(mx - 8, CY - 5, 16, 10);
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, CY + 4);
+        ctx.lineTo(mx + 4, CY - 5);
+        ctx.stroke();
+      }
+
+      ctx.font = "700 7.5px " + MONO;
+      ctx.fillStyle = dcActive ? "#6ee7b7" : "#fda4af";
+      ctx.textAlign = isPositive ? "left" : "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(label, isPositive ? x1 + 6 : x2 - 6, CY - 7);
+    }
+
+    drawBus(leftStart, leftEnd, "+DC IN", true);
+    drawBus(rightStart, rightEnd, "-DC OUT", false);
+
+    const badgeText = dcActive ? "DC FLOW: ACTIVE (24.0 A)" : "DC FLOW: INTERRUPTED (OPEN)";
+    const bw = Math.max(150, badgeText.length * 5.8 + 18);
+    roundedRectPath(ctx, CX - bw / 2, 54, bw, 17, 5);
+    ctx.fillStyle = dcActive ? "rgba(10, 34, 30, 0.9)" : "rgba(42, 14, 22, 0.92)";
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = dcActive ? "rgba(52, 211, 153, 0.7)" : "rgba(251, 113, 133, 0.85)";
+    ctx.stroke();
+
+    ctx.font = "700 8px " + MONO;
+    ctx.fillStyle = dcActive ? "#6ee7b7" : "#fda4af";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(badgeText, CX, 62.5);
+
+    ctx.restore();
+  }
+
   /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
   function drawPlayer(ctx, player, level, t) {
     if (!player) return;
@@ -1138,6 +1221,7 @@
     const opts = ctxState.options || {};
     const showTarget = opts.showTarget !== false;
     const brushMode = opts.brushMode === "zero" ? "zero" : "high";
+    const dcActive = opts.dcActive !== false;
 
     // Step physical commutator rotors synced with brush friction mode
     stepRotors(level, dt, brushMode);
@@ -1170,6 +1254,7 @@
     drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t);
     drawTransferPathways(ctx, level, previewOpId, hintOpId, t);
     drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
+    drawDcCurrentFlow(ctx, level, dcActive, t);
     drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawCapsules(ctx, level, ctxState.chambers, now);

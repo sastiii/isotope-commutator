@@ -86,6 +86,12 @@
     playDecayAlert: function () {
       playTone({ type: "square", freq: 440, endFreq: 330, duration: 0.07, volume: 0.025 });
     },
+    playDcTrip: function () {
+      playTone({ type: "sawtooth", freq: 260, endFreq: 95, duration: 0.13, volume: 0.045 });
+    },
+    playDcRestore: function () {
+      playTone({ type: "sine", freq: 380, endFreq: 570, duration: 0.11, volume: 0.045 });
+    },
     playUndo: function () {
       playTone({ type: "triangle", freq: 410, endFreq: 280, duration: 0.08, volume: 0.04 });
     },

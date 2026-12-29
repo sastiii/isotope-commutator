@@ -16,6 +16,7 @@
     solved: false,
     decayed: false,
     brushMode: "high", // 'high' | 'zero'
+    dcBreakerOpen: false,
     halfLifeTotal: 90,
     halfLifeRemaining: 90,
     lastDecayWarnSec: 0,
@@ -43,6 +44,8 @@
     dom.hudTimer = document.getElementById("hud-timer");
     dom.hudBrushPill = document.getElementById("hud-brush-pill");
     dom.hudBrushText = document.getElementById("hud-brush-text");
+    dom.hudDcPill = document.getElementById("hud-dc-pill");
+    dom.hudDcText = document.getElementById("hud-dc-text");
     dom.hudStatusPill = document.getElementById("hud-status-pill");
     dom.hudStatusLed = document.getElementById("hud-status-led");
     dom.hudStatusText = document.getElementById("hud-status-text");
@@ -86,6 +89,7 @@
     dom.statusHalfLife = document.getElementById("status-halflife");
     dom.statusHalfLifeBar = document.getElementById("status-halflife-bar");
     dom.statusDecayRate = document.getElementById("status-decay-rate");
+    dom.statusDcFlow = document.getElementById("status-dc-flow");
     dom.statusStability = document.getElementById("status-stability");
     dom.statusStabilityBar = document.getElementById("status-stability-bar");
     dom.statusContainment = document.getElementById("status-containment");
@@ -348,6 +352,7 @@
     appState.solved = false;
     appState.decayed = false;
     appState.brushMode = "high";
+    appState.dcBreakerOpen = false;
     appState.halfLifeTotal = lvl.halfLifeSec || 90;
     appState.halfLifeRemaining = appState.halfLifeTotal;
     appState.lastDecayWarnSec = 0;
@@ -480,12 +485,24 @@
     drawBoard();
   }
 
+  function isDcActive() {
+    return appState.brushMode === "high" && !appState.dcBreakerOpen;
+  }
+
   function syncBrushUi() {
     const isZero = appState.brushMode === "zero";
+    const dcActive = isDcActive();
     if (dom.btnBrushHigh) dom.btnBrushHigh.classList.toggle("is-active", !isZero);
     if (dom.btnBrushZero) dom.btnBrushZero.classList.toggle("is-active", isZero);
     if (dom.hudBrushPill) dom.hudBrushPill.classList.toggle("brush-zero", isZero);
     if (dom.hudBrushText) dom.hudBrushText.textContent = isZero ? "ZERO-FRIC" : "HIGH-FRIC";
+
+    if (dom.hudDcPill) dom.hudDcPill.classList.toggle("dc-interrupted", !dcActive);
+    if (dom.hudDcText) dom.hudDcText.textContent = dcActive ? "DC ACTIVE" : "DC INTERRUPTED";
+    if (dom.statusDcFlow) {
+      dom.statusDcFlow.textContent = dcActive ? "ACTIVE (24.0 A)" : "INTERRUPTED (0.0 A)";
+      dom.statusDcFlow.className = dcActive ? "accent-teal" : "accent-amber";
+    }
     if (appState.level) {
       const aligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
       const rate = G0841.engine.getHalfLifeDecayRate(
@@ -520,6 +537,25 @@
     setBrushMode(appState.brushMode === "high" ? "zero" : "high");
   }
 
+  function toggleDcBreaker() {
+    if (appState.view !== "game" || appState.solved || appState.decayed) return;
+    appState.dcBreakerOpen = !appState.dcBreakerOpen;
+    if (appState.dcBreakerOpen) {
+      G0841.audio.playDcTrip();
+      addLog("DC Breaker TRIPPED → Current interrupted (0.0 A).", "hint");
+    } else {
+      G0841.audio.playDcRestore();
+      addLog(
+        appState.brushMode === "high"
+          ? "DC Breaker CLOSED → Direct current active (24.0 A)."
+          : "DC Breaker CLOSED (waiting for brush contact).",
+        "info"
+      );
+    }
+    syncBrushUi();
+    drawBoard();
+  }
+
   function drawBoard() {
     if (!appState.level) return;
     G0841.renderer.renderLevel(
@@ -533,6 +569,7 @@
         solved: appState.solved,
         player: appState.player,
         brushMode: appState.brushMode,
+        dcActive: isDcActive(),
         halfLifePct: appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal),
       },
       {
@@ -801,6 +838,13 @@
       return;
     }
 
+    // Toggle DC power breaker (C)
+    if (evt.code === "KeyC" && !evt.repeat) {
+      evt.preventDefault();
+      toggleDcBreaker();
+      return;
+    }
+
     // Player movement keys (WASD / Arrow keys)
     if (appState.player && G0841.player && G0841.player.setKey(appState.player, evt.code, true)) {
       evt.preventDefault();
@@ -906,6 +950,7 @@
       setBrushMode("zero");
     });
     dom.hudBrushPill.addEventListener("click", toggleBrushMode);
+    dom.hudDcPill.addEventListener("click", toggleDcBreaker);
     dom.btnUndo.addEventListener("click", undoMove);
     dom.btnReset.addEventListener("click", resetLevel);
     dom.btnLevels.addEventListener("click", function () {
