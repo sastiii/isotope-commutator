@@ -228,11 +228,16 @@
       title: "Tri-Zone Reactor Harmonic",
       shortDesc: "Three interconnected cyclotron containment zones (North, West, East) with tri-pad sync.",
       brief:
-        "Master all three interconnected cyclotron zones (North, West, East). Align all 9 nuclides, maintain DC ACTIVE, and lock all 3 zone pads within 18s.",
+        "Master all three interconnected cyclotron zones (North, West, East). Flip brush contacts (F) between 1-step precision and 2-step mag-lev coasting, maintain DC ACTIVE, and lock all 3 zone pads within 18s.",
       par: 5,
       halfLifeSec: 150,
       destSyncWindowSec: 18,
       spawn: { x: 300, y: 505 },
+      frictionZones: [
+        { x: 28, y: 52, w: 544, h: 215, mode: "high", label: "NORTH ZONE · HIGH-FRICTION" },
+        { x: 28, y: 267, w: 272, h: 297, mode: "zero", label: "WEST ZONE · ZERO-FRICTION" },
+        { x: 300, y: 267, w: 272, h: 297, mode: "high", label: "EAST ZONE · HIGH-FRICTION" },
+      ],
       destinations: [
         { x: 300, y: 72, r: 20, label: "N-PAD", color: "#38bdf8" },
         { x: 78, y: 468, r: 20, label: "W-PAD", color: "#2dd4bf" },
