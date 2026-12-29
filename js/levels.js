@@ -107,6 +107,24 @@
       par: 7,
       halfLifeSec: 120,
       spawn: { x: 300, y: 505 },
+      splitLanes: [
+        {
+          id: "lane-alpha",
+          label: "ALPHA LANE",
+          color: "#38bdf8",
+          points: [{ x: 300, y: 480 }, { x: 86, y: 480 }, { x: 86, y: 105 }],
+        },
+        {
+          id: "lane-beta",
+          label: "BETA LANE",
+          color: "#2dd4bf",
+          points: [{ x: 300, y: 480 }, { x: 514, y: 480 }, { x: 514, y: 105 }],
+        },
+      ],
+      destinations: [
+        { x: 86, y: 105, r: 22, label: "ALPHA PAD", color: "#38bdf8" },
+        { x: 514, y: 105, r: 22, label: "BETA PAD", color: "#2dd4bf" },
+      ],
       obstacles: [
         { id: "PYLON-N", x: 300, y: 125, r: 18, label: "PYLON" },
         { id: "PYLON-S", x: 300, y: 430, r: 18, label: "PYLON" },

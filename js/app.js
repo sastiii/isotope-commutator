@@ -17,6 +17,7 @@
     decayed: false,
     brushMode: "high", // 'high' | 'zero'
     dcBreakerOpen: false,
+    visitedDests: {},
     halfLifeTotal: 90,
     halfLifeRemaining: 90,
     lastDecayWarnSec: 0,
@@ -186,15 +187,31 @@
           return;
         }
 
-        // Check physical destination pad completion (Level 1)
+        // Check physical destination pad(s) completion (Level 1 single or Level 2 dual)
+        const destList = Array.isArray(appState.level.destinations)
+          ? appState.level.destinations
+          : appState.level.destination
+          ? [appState.level.destination]
+          : [];
         if (
-          appState.level.destination &&
+          destList.length &&
           appState.player &&
           aligned === appState.level.target.length &&
           isDcActive()
         ) {
-          const d = appState.level.destination;
-          if (Math.hypot(appState.player.x - d.x, appState.player.y - d.y) <= d.r + 4) {
+          let allVisited = true;
+          for (let i = 0; i < destList.length; i++) {
+            const d = destList[i];
+            if (Math.hypot(appState.player.x - d.x, appState.player.y - d.y) <= d.r + 4) {
+              if (!appState.visitedDests[d.label]) {
+                appState.visitedDests[d.label] = true;
+                G0841.audio.playLock();
+                addLog("Destination locked: " + d.label, "ok");
+              }
+            }
+            if (!appState.visitedDests[d.label]) allVisited = false;
+          }
+          if (allVisited) {
             handleLevelComplete();
             return;
           }
@@ -391,6 +408,7 @@
     appState.decayed = false;
     appState.brushMode = "high";
     appState.dcBreakerOpen = false;
+    appState.visitedDests = {};
     appState.halfLifeTotal = lvl.halfLifeSec || 90;
     appState.halfLifeRemaining = appState.halfLifeTotal;
     appState.lastDecayWarnSec = 0;
@@ -656,6 +674,7 @@
         player: appState.player,
         brushMode: appState.brushMode,
         dcActive: isDcActive(),
+        visitedDests: appState.visitedDests,
         halfLifePct: appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal),
       },
       {
@@ -804,11 +823,15 @@
     );
 
     if (newAligned === total) {
-      if (!appState.level.destination) {
+      const hasDests = Boolean(
+        appState.level.destination ||
+          (Array.isArray(appState.level.destinations) && appState.level.destinations.length)
+      );
+      if (!hasDests) {
         handleLevelComplete();
       } else {
         G0841.audio.playLock();
-        addLog("All sockets aligned! Maintain DC ACTIVE and reach the EXIT PAD.", "ok");
+        addLog("All sockets aligned! Maintain DC ACTIVE and reach destination pad(s).", "ok");
         updateHudAndBoard();
       }
     } else {

@@ -436,6 +436,55 @@
     });
   }
 
+  /* ---------- LAYER 2B: SPLIT LANES TO DUAL TARGET DESTINATIONS ---------- */
+  function drawSplitLanes(ctx, level, t) {
+    if (!level || !Array.isArray(level.splitLanes)) return;
+    level.splitLanes.forEach(function (lane, idx) {
+      const pts = lane.points;
+      if (!pts || pts.length < 2) return;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Wide shielded lane bed
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.lineWidth = 24;
+      ctx.strokeStyle = "rgba(12, 22, 34, 0.85)";
+      ctx.stroke();
+
+      // Colored lane guide rail
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = lane.color || "#38bdf8";
+      ctx.setLineDash([8, 8]);
+      ctx.lineDashOffset = -t * 26;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Lane label along vertical leg
+      const last = pts[pts.length - 1];
+      const prev = pts[pts.length - 2];
+      const mx = (last.x + prev.x) / 2 + (idx === 0 ? -16 : 16);
+      const my = (last.y + prev.y) / 2;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(idx === 0 ? -Math.PI / 2 : Math.PI / 2);
+      ctx.font = "700 7.5px " + MONO;
+      ctx.fillStyle = lane.color || "#38bdf8";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lane.label || "LANE", 0, 0);
+      ctx.restore();
+
+      ctx.restore();
+    });
+  }
+
   /* ---------- LAYER 3: RING BEAM PATHWAYS & ROTATING COMMUTATOR ROTORS ---------- */
   function drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t) {
     const isZero = brushMode === "zero";
@@ -1178,52 +1227,69 @@
     }
   }
 
-  /* ---------- LAYER 6C: CLEAR DESTINATION PAD (LEVEL 1 EXIT / LOCK ZONE) ---------- */
-  function drawDestinationPad(ctx, level, state, dcActive, t) {
-    if (!level || !level.destination) return;
-    const d = level.destination;
+  /* ---------- LAYER 6C: CLEAR DESTINATION PADS (SINGLE OR DUAL EXIT) ---------- */
+  function drawDestinationPad(ctx, level, state, dcActive, visitedDests, t) {
+    const list = Array.isArray(level && level.destinations)
+      ? level.destinations
+      : level && level.destination
+      ? [level.destination]
+      : [];
+    if (!list.length) return;
+
     const aligned = G0841.engine.countAligned(state, level.target);
     const ready = aligned === level.target.length && dcActive;
     const pulse = 1 + 0.08 * Math.sin(t * 4.2);
 
-    ctx.save();
-    ctx.translate(d.x, d.y);
+    list.forEach(function (d) {
+      const visited = Boolean(visitedDests && visitedDests[d.label]);
+      const accent = d.color || "#34d399";
 
-    // Outer beacon ring when ready
-    if (ready) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+
+      if (ready && !visited) {
+        ctx.beginPath();
+        ctx.arc(0, 0, (d.r + 9) * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
       ctx.beginPath();
-      ctx.arc(0, 0, (d.r + 9) * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(52, 211, 153, 0.72)";
-      ctx.lineWidth = 2;
+      ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+      ctx.fillStyle = visited
+        ? "rgba(16, 62, 52, 0.9)"
+        : ready
+        ? "rgba(14, 42, 52, 0.88)"
+        : "rgba(15, 25, 38, 0.85)";
+      ctx.fill();
+      ctx.lineWidth = visited || ready ? 2.2 : 1.5;
+      ctx.strokeStyle = visited ? "#34d399" : ready ? accent : "#334d66";
+      if (ready || visited) {
+        ctx.shadowColor = visited ? "#34d399" : accent;
+        ctx.shadowBlur = 14;
+      }
       ctx.stroke();
-    }
+      ctx.shadowBlur = 0;
 
-    // Pad base
-    ctx.beginPath();
-    ctx.arc(0, 0, d.r, 0, Math.PI * 2);
-    ctx.fillStyle = ready ? "rgba(16, 62, 52, 0.85)" : "rgba(15, 25, 38, 0.85)";
-    ctx.fill();
-    ctx.lineWidth = ready ? 2.2 : 1.5;
-    ctx.strokeStyle = ready ? "#34d399" : "#334d66";
-    if (ready) {
-      ctx.shadowColor = "#34d399";
-      ctx.shadowBlur = 14;
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+      ctx.font = "700 7.5px " + MONO;
+      ctx.fillStyle = visited ? "#6ee7b7" : ready ? "#e0f2fe" : "#64748b";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(d.label || "EXIT PAD", 0, -4);
 
-    // Inner chevron / target icon
-    ctx.font = "700 8px " + MONO;
-    ctx.fillStyle = ready ? "#6ee7b7" : "#64748b";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(d.label || "EXIT PAD", 0, -4);
+      ctx.font = "700 7px " + MONO;
+      ctx.fillStyle = visited ? "#34d399" : ready ? "#a7f3d0" : "#94a3b8";
+      ctx.fillText(
+        visited ? "LOCKED" : ready ? "ENTER" : aligned + "/" + level.target.length + " + DC",
+        0,
+        7
+      );
 
-    ctx.font = "700 7px " + MONO;
-    ctx.fillStyle = ready ? "#a7f3d0" : "#94a3b8";
-    ctx.fillText(ready ? "ENTER NOW" : aligned + "/" + level.target.length + " + DC", 0, 7);
-
-    ctx.restore();
+      ctx.restore();
+    });
   }
 
   /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
@@ -1421,6 +1487,7 @@
 
     drawContainmentEnvironment(ctx, t);
     drawCyclotronZones(ctx, level, t, solved);
+    drawSplitLanes(ctx, level, t);
     drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t);
     drawTransferPathways(ctx, level, previewOpId, hintOpId, t);
     drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
@@ -1429,7 +1496,7 @@
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawStaticObstacles(ctx, level);
     drawCapsules(ctx, level, ctxState.chambers, now);
-    drawDestinationPad(ctx, level, ctxState.chambers, dcActive, t);
+    drawDestinationPad(ctx, level, ctxState.chambers, dcActive, opts.visitedDests, t);
     drawHazardTrails(ctx, ctxState.player, t);
     drawPlayer(ctx, ctxState.player, level, t);
 
