@@ -8,16 +8,19 @@
     return state.slice();
   }
 
-  function applyOperator(state, operator) {
+  function applyOperator(state, operator, brushMode) {
     const next = cloneState(state);
 
     if (operator.kind === "rotate" && Array.isArray(operator.cycle)) {
+      const steps = brushMode === "zero" ? 2 : 1;
       const c = operator.cycle;
-      const last = next[c[c.length - 1]];
-      for (let i = c.length - 1; i > 0; i--) {
-        next[c[i]] = next[c[i - 1]];
+      for (let s = 0; s < steps; s++) {
+        const last = next[c[c.length - 1]];
+        for (let i = c.length - 1; i > 0; i--) {
+          next[c[i]] = next[c[i - 1]];
+        }
+        next[c[0]] = last;
       }
-      next[c[0]] = last;
       return next;
     }
 
@@ -120,6 +123,18 @@
     return null;
   }
 
+  /**
+   * Half-life decay rate multiplier based on brush contact state and lock stability.
+   * High-friction carbon brushes damp decay; zero-friction mag-lev excites isotopes.
+   * Locking isotopes progressively stabilizes the reactor cavity.
+   */
+  function getHalfLifeDecayRate(brushMode, alignedCount, totalCount) {
+    const brushFactor = brushMode === "zero" ? 1.55 : 0.45;
+    const lockRatio = totalCount > 0 ? alignedCount / totalCount : 0;
+    const stabilityFactor = 1 - lockRatio * 0.5;
+    return brushFactor * stabilityFactor;
+  }
+
   G0841.engine = {
     cloneState: cloneState,
     applyOperator: applyOperator,
@@ -127,6 +142,7 @@
     countAligned: countAligned,
     isSolved: isSolved,
     evaluatePerformance: evaluatePerformance,
+    getHalfLifeDecayRate: getHalfLifeDecayRate,
     findOptimalPath: findOptimalPath,
     getNextHintOperatorId: getNextHintOperatorId,
   };

@@ -30,8 +30,9 @@
       title: "Tritium Ring Calibration",
       shortDesc: "4-chamber single manifold introducing rotary indexing and superconducting swap bridges.",
       brief:
-        "Align the four light-series isotopes to their calibrated sockets using the central rotor and East/West gate bridges.",
+        "Align the four light-series isotopes to their calibrated sockets. Flip brush contacts (F) to shift between precise HIGH-FRICTION (1-step) and ZERO-FRICTION mag-lev coasting (2-step).",
       par: 4,
+      halfLifeSec: 90,
       rings: [
         { id: "main", cx: 300, cy: 300, r: 165, label: "RING-A" },
       ],
@@ -97,6 +98,7 @@
       brief:
         "Stabilize six medium-series and tracer nuclides. Use the diametric Phase Cross beam to invert opposite sockets across the core.",
       par: 6,
+      halfLifeSec: 110,
       rings: [
         { id: "hex", cx: 300, cy: 300, r: 190, label: "HEX-LOOP" },
       ],
@@ -173,6 +175,7 @@
       brief:
         "Separate the heavy actinides onto the Outer Ring and light/tracer nuclides onto the Inner Ring using dual rotors and North/South radial locks.",
       par: 8,
+      halfLifeSec: 135,
       rings: [
         { id: "outer", cx: 300, cy: 300, r: 198, label: "OUTER" },
         { id: "inner", cx: 300, cy: 300, r: 96, label: "INNER" },

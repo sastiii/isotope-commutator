@@ -58,6 +58,10 @@
           <span class="telemetry-label">Elapsed</span>
           <span id="hud-timer" class="telemetry-value mono-tabular">00:00.0</span>
         </div>
+        <button id="hud-brush-pill" class="hud-brush-pill brush-high" type="button" title="Flip brush contacts (F)">
+          <span class="brush-dot"></span>
+          <span id="hud-brush-text">HIGH-FRIC</span>
+        </button>
         <div class="hud-status-pill" id="hud-status-pill">
           <span id="hud-status-led" class="led led-idle"></span>
           <span id="hud-status-text">STANDBY</span>
@@ -268,15 +272,34 @@
             </div>
           </div>
 
-          <!-- Operator Controls -->
+          <!-- Operator Controls & Half-Life Brush Contact Switch -->
           <div class="panel panel-bracketed console-card">
             <div class="card-header">
               <div class="card-title-group">
                 <span class="card-dot dot-teal"></span>
                 <h3 class="card-title">Commutator Controls</h3>
               </div>
-              <span class="card-sub-hint">Board click or keys</span>
+              <span class="card-sub-hint">Click or keys</span>
             </div>
+
+            <!-- Half-Life Brush Contact Switch -->
+            <div class="brush-switch-panel">
+              <div class="brush-switch-header">
+                <span class="micro-label">Half-Life Brush Contacts</span>
+                <kbd>F</kbd>
+              </div>
+              <div class="brush-segmented" role="group" aria-label="Brush contact friction mode">
+                <button id="btn-brush-high" class="brush-opt is-active" type="button" data-mode="high">
+                  <span class="brush-opt-title">HIGH-FRICTION</span>
+                  <span class="brush-opt-sub">1-Step &bull; 0.45&times; Decay</span>
+                </button>
+                <button id="btn-brush-zero" class="brush-opt" type="button" data-mode="zero">
+                  <span class="brush-opt-title">ZERO-FRICTION</span>
+                  <span class="brush-opt-sub">2-Step Coast &bull; 1.55&times; Decay</span>
+                </button>
+              </div>
+            </div>
+
             <div id="operator-deck" class="operator-deck">
               <!-- Populated dynamically -->
             </div>
@@ -305,6 +328,13 @@
 
             <div class="status-metrics-grid">
               <div class="status-tile">
+                <span class="micro-label">Half-Life T&frac12;</span>
+                <span id="status-halflife" class="status-tile-val accent-teal">90.0s</span>
+                <div class="mini-meter">
+                  <div id="status-halflife-bar" class="mini-meter-fill" style="width: 100%"></div>
+                </div>
+              </div>
+              <div class="status-tile">
                 <span class="micro-label">Field Stability</span>
                 <span id="status-stability" class="status-tile-val accent-teal">100%</span>
                 <div class="mini-meter">
@@ -312,15 +342,15 @@
                 </div>
               </div>
               <div class="status-tile">
-                <span class="micro-label">Containment</span>
-                <span id="status-containment" class="status-tile-val accent-cyan">STANDBY</span>
-                <span id="status-efficiency" class="status-tile-sub">Ready for pulse</span>
-              </div>
-              <div class="status-tile">
-                <span class="micro-label">Last Pulse</span>
-                <span id="status-last-op" class="status-tile-val">NONE</span>
+                <span class="micro-label">Decay Rate</span>
+                <span id="status-decay-rate" class="status-tile-val accent-amber">0.45&times;</span>
                 <span id="status-par-delta" class="status-tile-sub">Par delta: 0</span>
               </div>
+            </div>
+            <div class="status-sub-row">
+              <span>Containment: <strong id="status-containment" class="accent-cyan">STANDBY</strong></span>
+              <span>Last Pulse: <strong id="status-last-op">NONE</strong></span>
+              <span id="status-efficiency" class="status-tile-sub">Ready</span>
             </div>
 
             <!-- Cyclotron Beam Waveform Monitor -->
@@ -359,7 +389,7 @@
       <span class="footer-sep">&bull;</span>
       <span>MODE: PERMUTATION CALIBRATION</span>
       <span class="footer-sep">&bull;</span>
-      <span>KEYS: <kbd>WASD / ARROWS</kbd> MOVE &bull; <kbd>E / SPACE</kbd> INTERACT &bull; <kbd>1–6</kbd> OPS &bull; <kbd>H</kbd> HINT &bull; <kbd>Z</kbd> UNDO &bull; <kbd>R</kbd> RESET</span>
+      <span>KEYS: <kbd>WASD / ARROWS</kbd> MOVE &bull; <kbd>E / SPACE</kbd> INTERACT &bull; <kbd>F</kbd> BRUSHES &bull; <kbd>1–6</kbd> OPS &bull; <kbd>H</kbd> HINT &bull; <kbd>Z</kbd> UNDO &bull; <kbd>R</kbd> RESET</span>
     </footer>
   </div>
 
@@ -430,17 +460,19 @@
         <div class="help-item">
           <span class="help-badge">04</span>
           <div>
-            <h3>Efficiency Rating</h3>
-            <p>Every level has a mathematically verified optimal <strong>Par</strong>. Match or beat Par for a <strong>Grade S</strong> calibration certificate.</p>
+            <h3>Half-Life Brush Contacts (F)</h3>
+            <p>Flip commutator brushes between <strong>HIGH-FRICTION</strong> (carbon contact, 1-step precision, 0.45&times; slow decay, crisp grip) and <strong>ZERO-FRICTION</strong> (mag-lev coast, 2-step rotation, 1.55&times; rapid decay, gliding inertia).</p>
           </div>
         </div>
       </div>
       <div class="help-shortcuts">
-        <span><kbd>1–6</kbd> Trigger Operator</span>
-        <span><kbd>H</kbd> Show Optimal Next Move</span>
-        <span><kbd>Z</kbd> Undo Move</span>
-        <span><kbd>R</kbd> Reset Protocol</span>
-        <span><kbd>Esc</kbd> Close Modal</span>
+        <span><kbd>WASD / Arrows</kbd> Move</span>
+        <span><kbd>E / Space</kbd> Interact</span>
+        <span><kbd>F</kbd> Flip Brushes</span>
+        <span><kbd>1–6</kbd> Operators</span>
+        <span><kbd>H</kbd> Hint</span>
+        <span><kbd>Z</kbd> Undo</span>
+        <span><kbd>R</kbd> Reset</span>
       </div>
       <div class="modal-actions">
         <button id="btn-help-ok" class="btn btn-primary" type="button">Return to Bench</button>

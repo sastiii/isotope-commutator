@@ -259,6 +259,117 @@
   box-shadow: 0 0 8px var(--cyan);
 }
 
+/* Half-Life Brush Contact Switch & HUD Pill */
+.hud-brush-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  transition: all var(--dur-fast) var(--ease-lab);
+  white-space: nowrap;
+}
+.hud-brush-pill .brush-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 7px #f59e0b;
+}
+.hud-brush-pill.brush-zero {
+  border-color: rgba(45, 212, 191, 0.55);
+  background: rgba(45, 212, 191, 0.14);
+  color: #5eead4;
+}
+.hud-brush-pill.brush-zero .brush-dot {
+  background: #2dd4bf;
+  box-shadow: 0 0 8px #2dd4bf;
+}
+
+.brush-switch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 12, 19, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+}
+.brush-switch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brush-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.brush-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(13, 22, 33, 0.9);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--dur-fast) var(--ease-lab);
+}
+.brush-opt:hover {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+.brush-opt-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.brush-opt-sub {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  opacity: 0.85;
+}
+.brush-opt[data-mode="high"].is-active {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.18);
+}
+.brush-opt[data-mode="zero"].is-active {
+  color: #99f6e4;
+  border-color: rgba(45, 212, 191, 0.65);
+  background: rgba(45, 212, 191, 0.14);
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.2);
+}
+
+.status-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+  padding: 2px 2px 0;
+}
+.mini-meter-fill.is-danger {
+  background: linear-gradient(90deg, #fb7185, #ef4444);
+}
+
 /* Status Pill & LED */
 .status-pill {
   display: inline-flex;

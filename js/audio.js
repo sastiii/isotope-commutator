@@ -75,6 +75,17 @@
     playHint: function () {
       playTone({ type: "sine", freq: 740, endFreq: 880, duration: 0.14, volume: 0.045 });
     },
+    playBrushHigh: function () {
+      playTone({ type: "sawtooth", freq: 190, endFreq: 120, duration: 0.11, volume: 0.04 });
+      playTone({ type: "triangle", freq: 320, endFreq: 210, duration: 0.07, delay: 0.03, volume: 0.03 });
+    },
+    playBrushZero: function () {
+      playTone({ type: "sine", freq: 310, endFreq: 660, duration: 0.16, volume: 0.05 });
+      playTone({ type: "triangle", freq: 620, endFreq: 990, duration: 0.14, delay: 0.04, volume: 0.028 });
+    },
+    playDecayAlert: function () {
+      playTone({ type: "square", freq: 440, endFreq: 330, duration: 0.07, volume: 0.025 });
+    },
     playUndo: function () {
       playTone({ type: "triangle", freq: 410, endFreq: 280, duration: 0.08, volume: 0.04 });
     },

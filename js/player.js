@@ -16,6 +16,11 @@
     interactRadius: 62,
   };
 
+  const BRUSH_PHYSICS = {
+    high: { speedMax: 185, accel: 1380, friction: 11.5 },
+    zero: { speedMax: 258, accel: 940, friction: 0.95 },
+  };
+
   function createPlayer(spawn) {
     const x = spawn ? spawn.x : 116;
     const y = spawn ? spawn.y : 484;
@@ -26,15 +31,17 @@
       vy: 0,
       radius: 12,
       angle: -Math.PI / 4, // facing cyclotron core
-      speedMax: 195,
-      accel: 1350,
-      friction: 10.5,
+      brushMode: "high", // 'high' | 'zero'
+      speedMax: BRUSH_PHYSICS.high.speedMax,
+      accel: BRUSH_PHYSICS.high.accel,
+      friction: BRUSH_PHYSICS.high.friction,
       stridePhase: 0,
       moving: false,
       collided: false,
       collisionFlash: 0, // 0..1 visual bump feedback
       lastBumpTime: 0,
       nearbyOpId: null,
+      trail: [],
       keys: {
         up: false,
         down: false,
@@ -42,6 +49,15 @@
         right: false,
       },
     };
+  }
+
+  function setBrushMode(player, mode) {
+    const next = mode === "zero" ? "zero" : "high";
+    const phys = BRUSH_PHYSICS[next];
+    player.brushMode = next;
+    player.speedMax = phys.speedMax;
+    player.accel = phys.accel;
+    player.friction = phys.friction;
   }
 
   function resetPlayer(player, spawn) {
@@ -55,6 +71,7 @@
     player.collided = false;
     player.collisionFlash = 0;
     player.nearbyOpId = null;
+    player.trail = [];
     player.keys.up = false;
     player.keys.down = false;
     player.keys.left = false;
@@ -243,8 +260,9 @@
       player.vy += iy * player.accel * clampedDt;
     }
 
-    // Apply damping / friction
-    const damp = Math.exp(-player.friction * (hasInput ? 0.42 : 1) * clampedDt);
+    // Apply damping / friction (near-zero glide inertia in zero-friction mode)
+    const inputDamp = player.brushMode === "zero" ? 0.18 : 0.42;
+    const damp = Math.exp(-player.friction * (hasInput ? inputDamp : 1) * clampedDt);
     player.vx *= damp;
     player.vy *= damp;
 
@@ -298,12 +316,24 @@
     // Update nearest interactable commutator operator
     player.nearbyOpId = findNearbyOperator(player, level);
 
+    // Update fading glide trail (visible in zero-friction mag-lev mode)
+    if (player.brushMode === "zero" && finalSpd > 26) {
+      player.trail.push({ x: player.x, y: player.y, alpha: 0.72 });
+      if (player.trail.length > 18) player.trail.shift();
+    }
+    for (let i = player.trail.length - 1; i >= 0; i--) {
+      player.trail[i].alpha -= clampedDt * 2.2;
+      if (player.trail[i].alpha <= 0) player.trail.splice(i, 1);
+    }
+
     return player;
   }
 
   G0841.player = {
     BOUNDS: BOUNDS,
+    BRUSH_PHYSICS: BRUSH_PHYSICS,
     createPlayer: createPlayer,
+    setBrushMode: setBrushMode,
     resetPlayer: resetPlayer,
     clearKeys: clearKeys,
     setKey: setKey,

@@ -129,6 +129,10 @@
     canvas.addEventListener("click", function (evt) {
       if (!ctxState.level) return;
       const opId = findHitOp(getLogicalPoint(evt));
+      if (opId === "__brush_toggle__") {
+        if (ctxState.handlers.onToggleBrush) ctxState.handlers.onToggleBrush();
+        return;
+      }
       if (opId && ctxState.handlers.onApply) {
         ctxState.handlers.onApply(opId);
       }
@@ -748,18 +752,24 @@
 
     if (op.kind === "rotate" && Array.isArray(op.cycle)) {
       const c = op.cycle;
+      const steps = anim.brushMode === "zero" ? 2 : 1;
       const ring = level.rings.find(function (r) { return r.id === op.ring; });
       for (let i = 0; i < c.length; i++) {
         const fromIdx = c[i];
-        const toIdx = c[(i + 1) % c.length];
+        const toIdx = c[(i + steps) % c.length];
         const a = level.chambers[fromIdx];
         const b = level.chambers[toIdx];
         if (ring) {
           const angA = Math.atan2(a.y - ring.cy, a.x - ring.cx);
           let angB = Math.atan2(b.y - ring.cy, b.x - ring.cx);
           let diff = angB - angA;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
+          // Preserve sign of rotation direction for 2-step zero-friction coast
+          if (steps === 2 && op.direction === "cw" && diff <= 0) diff += Math.PI * 2;
+          if (steps === 2 && op.direction === "ccw" && diff >= 0) diff -= Math.PI * 2;
+          if (steps === 1) {
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+          }
           const ang = angA + diff * p;
           positions[fromIdx] = {
             x: ring.cx + ring.r * Math.cos(ang),
@@ -845,9 +855,97 @@
     }
   }
 
+  /* ---------- LAYER 5B: HALF-LIFE BRUSH CONTACT CALIPERS ---------- */
+  function drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, isHovered) {
+    const ring = level.rings[0];
+    if (!ring) return;
+    const isZero = brushMode === "zero";
+    const gap = isZero ? 22 : 11; // zero-friction retracts outward; high-friction clamps onto slip ring
+    const color = isZero ? "#2dd4bf" : "#f59e0b";
+    const glow = isZero ? "rgba(45, 212, 191, 0.72)" : "rgba(245, 158, 11, 0.72)";
+    const angles = [45, 135, 225, 315];
+
+    angles.forEach(function (deg, idx) {
+      const rad = ((deg - 90) * Math.PI) / 180;
+      const bx = ring.cx + (ring.r + gap) * Math.cos(rad);
+      const by = ring.cy + (ring.r + gap) * Math.sin(rad);
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(rad + Math.PI / 2);
+
+      // Caliper bracket shoe
+      roundedRectPath(ctx, -13, -5, 26, 10, 3);
+      ctx.fillStyle = isZero ? "#0d292d" : "#2c200b";
+      ctx.fill();
+      ctx.lineWidth = isHovered ? 2.2 : 1.5;
+      ctx.strokeStyle = color;
+      if (isHovered || !isZero) {
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = isHovered ? 12 : 7;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Carbon contact face strip facing the ring
+      ctx.fillStyle = color;
+      ctx.fillRect(-8, 3.5, 16, 2.2);
+
+      // Animated high-friction carbon sparks OR zero-friction mag-lev field wave
+      if (!isZero) {
+        for (let s = 0; s < 2; s++) {
+          const sp = (t * 3.8 + idx * 1.1 + s * 0.5) % 1;
+          const sx = (s === 0 ? -1 : 1) * (8 + sp * 14);
+          const sy = 5 + Math.sin(sp * Math.PI) * 5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5 * (1 - sp * 0.6), 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(253, 224, 71, " + (1 - sp).toFixed(2) + ")";
+          ctx.fill();
+        }
+      } else {
+        // Subtle levitation gap pulse lines between retracted shoe and ring
+        const wave = 0.45 + 0.35 * Math.sin(t * 5 + idx);
+        ctx.strokeStyle = "rgba(94, 234, 212, " + wave.toFixed(2) + ")";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-7, 9.5);
+        ctx.lineTo(7, 9.5);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      ctxState.hitTargets.push({ opId: "__brush_toggle__", x: bx, y: by, w: 28, h: 20 });
+    });
+
+    // Half-life radial integrity arc around the RF Core
+    const pct = Math.max(0, Math.min(1, halfLifePct == null ? 1 : halfLifePct));
+    const hlColor = pct < 0.25 ? "#fb7185" : pct < 0.5 ? "#f59e0b" : "#2dd4bf";
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX, CY, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+    ctx.strokeStyle = hlColor;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.shadowColor = hlColor;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
   function drawPlayer(ctx, player, level, t) {
     if (!player) return;
+
+    // Render zero-friction mag-lev glide trail behind technician
+    if (player.trail && player.trail.length) {
+      for (let i = 0; i < player.trail.length; i++) {
+        const pt = player.trail[i];
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4 + (i / player.trail.length) * 6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(45, 212, 191, " + (pt.alpha * 0.28).toFixed(3) + ")";
+        ctx.fill();
+      }
+    }
 
     const bob = player.moving ? Math.sin(player.stridePhase) : 0;
     const idlePulse = 1 + 0.08 * Math.sin(t * 3.4);
@@ -988,8 +1086,12 @@
     const t = (now - ctxState.startTime) / 1000;
     const opts = ctxState.options || {};
     const showTarget = opts.showTarget !== false;
+    const brushMode = opts.brushMode === "zero" ? "zero" : "high";
+    const halfLifePct = opts.halfLifePct != null ? opts.halfLifePct : 1;
     const nearbyOpId = ctxState.player ? ctxState.player.nearbyOpId : null;
-    const previewOpId = opts.previewOpId || ctxState.hoveredOpId || nearbyOpId || null;
+    const rawPreview = opts.previewOpId || ctxState.hoveredOpId || nearbyOpId || null;
+    const previewOpId = rawPreview === "__brush_toggle__" ? null : rawPreview;
+    const brushHovered = ctxState.hoveredOpId === "__brush_toggle__";
     const hintOpId = opts.hintOpId || null;
     const solved = Boolean(opts.solved);
 
@@ -1013,6 +1115,7 @@
     drawRingPathways(ctx, level, previewOp, hintOp, t);
     drawTransferPathways(ctx, level, previewOpId, hintOpId, t);
     drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
+    drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawCapsules(ctx, level, ctxState.chambers, now);
     drawPlayer(ctx, ctxState.player, level, t);
@@ -1020,13 +1123,14 @@
     ctx.restore();
   }
 
-  function triggerAnimation(op, prevChambers) {
+  function triggerAnimation(op, prevChambers, brushMode) {
     if (!op || !prevChambers) return;
     ctxState.anim = {
       op: op,
       prevChambers: prevChambers.slice(),
+      brushMode: brushMode === "zero" ? "zero" : "high",
       startMs: performance.now(),
-      duration: 240,
+      duration: brushMode === "zero" && op.kind === "rotate" ? 310 : 240,
     };
   }
 

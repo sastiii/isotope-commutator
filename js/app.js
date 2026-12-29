@@ -14,6 +14,12 @@
     history: [],
     moves: 0,
     solved: false,
+    decayed: false,
+    brushMode: "high", // 'high' | 'zero'
+    halfLifeTotal: 90,
+    halfLifeRemaining: 90,
+    lastDecayWarnSec: 0,
+    lastTickMs: 0,
     showTarget: true,
     previewOpId: null,
     hintOpId: null,
@@ -35,6 +41,8 @@
     dom.hudAligned = document.getElementById("hud-aligned");
     dom.hudMoves = document.getElementById("hud-moves");
     dom.hudTimer = document.getElementById("hud-timer");
+    dom.hudBrushPill = document.getElementById("hud-brush-pill");
+    dom.hudBrushText = document.getElementById("hud-brush-text");
     dom.hudStatusPill = document.getElementById("hud-status-pill");
     dom.hudStatusLed = document.getElementById("hud-status-led");
     dom.hudStatusText = document.getElementById("hud-status-text");
@@ -69,10 +77,15 @@
     dom.consoleBrief = document.getElementById("console-brief");
     dom.isotopeLegend = document.getElementById("isotope-legend");
     dom.operatorDeck = document.getElementById("operator-deck");
+    dom.btnBrushHigh = document.getElementById("btn-brush-high");
+    dom.btnBrushZero = document.getElementById("btn-brush-zero");
     dom.btnUndo = document.getElementById("btn-undo");
     dom.btnReset = document.getElementById("btn-reset");
     dom.btnLevels = document.getElementById("btn-levels");
     dom.statusModeTag = document.getElementById("status-mode-tag");
+    dom.statusHalfLife = document.getElementById("status-halflife");
+    dom.statusHalfLifeBar = document.getElementById("status-halflife-bar");
+    dom.statusDecayRate = document.getElementById("status-decay-rate");
     dom.statusStability = document.getElementById("status-stability");
     dom.statusStabilityBar = document.getElementById("status-stability-bar");
     dom.statusContainment = document.getElementById("status-containment");
@@ -133,13 +146,61 @@
     if (appState.timerRunning) return;
     appState.timerRunning = true;
     appState.startTimeMs = performance.now() - appState.elapsedMs;
-    const tick = function () {
+    appState.lastTickMs = performance.now();
+    const tick = function (now) {
       if (!appState.timerRunning) return;
-      appState.elapsedMs = performance.now() - appState.startTimeMs;
+      const dtSec = Math.min(0.1, Math.max(0, (now - appState.lastTickMs) / 1000));
+      appState.lastTickMs = now;
+      appState.elapsedMs = now - appState.startTimeMs;
       dom.hudTimer.textContent = formatTime(appState.elapsedMs);
+
+      // Update live Half-Life decay based on brush contact state & aligned locks
+      if (appState.level && !appState.solved && !appState.decayed) {
+        const aligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
+        const rate = G0841.engine.getHalfLifeDecayRate(
+          appState.brushMode,
+          aligned,
+          appState.level.target.length
+        );
+        appState.halfLifeRemaining = Math.max(0, appState.halfLifeRemaining - dtSec * rate);
+        updateHalfLifeHud(rate);
+
+        const pct = appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal);
+        if (pct < 0.25 && appState.halfLifeRemaining > 0 && now - appState.lastDecayWarnSec > 1600) {
+          G0841.audio.playDecayAlert();
+          appState.lastDecayWarnSec = now;
+        }
+        if (appState.halfLifeRemaining <= 0) {
+          handleDecayFailure();
+          return;
+        }
+      }
+
       appState.timerFrame = requestAnimationFrame(tick);
     };
     appState.timerFrame = requestAnimationFrame(tick);
+  }
+
+  function updateHalfLifeHud(rate) {
+    const pct = Math.max(
+      0,
+      Math.min(100, (appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal)) * 100)
+    );
+    if (dom.statusHalfLife) {
+      dom.statusHalfLife.textContent = appState.halfLifeRemaining.toFixed(1) + "s";
+      dom.statusHalfLife.className =
+        "status-tile-val " + (pct < 25 ? "accent-amber" : "accent-teal");
+    }
+    if (dom.statusHalfLifeBar) {
+      dom.statusHalfLifeBar.style.width = pct.toFixed(1) + "%";
+      dom.statusHalfLifeBar.classList.toggle("is-warn", pct < 50 && pct >= 25);
+      dom.statusHalfLifeBar.classList.toggle("is-danger", pct < 25);
+    }
+    if (dom.statusDecayRate && rate != null) {
+      dom.statusDecayRate.textContent = rate.toFixed(2) + "×";
+      dom.statusDecayRate.className =
+        "status-tile-val " + (appState.brushMode === "zero" ? "accent-cyan" : "accent-amber");
+    }
   }
 
   function stopTimer() {
@@ -285,6 +346,11 @@
     appState.history = [];
     appState.moves = 0;
     appState.solved = false;
+    appState.decayed = false;
+    appState.brushMode = "high";
+    appState.halfLifeTotal = lvl.halfLifeSec || 90;
+    appState.halfLifeRemaining = appState.halfLifeTotal;
+    appState.lastDecayWarnSec = 0;
     appState.previewOpId = null;
     appState.hintOpId = null;
     appState.lastOpLabel = "NONE";
@@ -295,7 +361,9 @@
       } else {
         G0841.player.resetPlayer(appState.player, lvl.spawn);
       }
+      G0841.player.setBrushMode(appState.player, "high");
     }
+    syncBrushUi();
     resetTimer();
 
     dom.viewStart.classList.add("hidden");
@@ -412,6 +480,46 @@
     drawBoard();
   }
 
+  function syncBrushUi() {
+    const isZero = appState.brushMode === "zero";
+    if (dom.btnBrushHigh) dom.btnBrushHigh.classList.toggle("is-active", !isZero);
+    if (dom.btnBrushZero) dom.btnBrushZero.classList.toggle("is-active", isZero);
+    if (dom.hudBrushPill) dom.hudBrushPill.classList.toggle("brush-zero", isZero);
+    if (dom.hudBrushText) dom.hudBrushText.textContent = isZero ? "ZERO-FRIC" : "HIGH-FRIC";
+    if (appState.level) {
+      const aligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
+      const rate = G0841.engine.getHalfLifeDecayRate(
+        appState.brushMode,
+        aligned,
+        appState.level.target.length
+      );
+      updateHalfLifeHud(rate);
+    }
+  }
+
+  function setBrushMode(mode) {
+    if (appState.view !== "game" || appState.solved || appState.decayed) return;
+    const next = mode === "zero" ? "zero" : "high";
+    if (appState.brushMode === next) return;
+    appState.brushMode = next;
+    if (appState.player && G0841.player) {
+      G0841.player.setBrushMode(appState.player, next);
+    }
+    if (next === "zero") {
+      G0841.audio.playBrushZero();
+      addLog("Brushes RETRACTED → ZERO-FRICTION (2-step coast, 1.55× decay).", "info");
+    } else {
+      G0841.audio.playBrushHigh();
+      addLog("Brushes ENGAGED → HIGH-FRICTION (1-step index, 0.45× decay).", "hint");
+    }
+    syncBrushUi();
+    drawBoard();
+  }
+
+  function toggleBrushMode() {
+    setBrushMode(appState.brushMode === "high" ? "zero" : "high");
+  }
+
   function drawBoard() {
     if (!appState.level) return;
     G0841.renderer.renderLevel(
@@ -424,10 +532,13 @@
         hintOpId: appState.hintOpId,
         solved: appState.solved,
         player: appState.player,
+        brushMode: appState.brushMode,
+        halfLifePct: appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal),
       },
       {
         onApply: applyOperatorById,
         onHover: setPreviewOp,
+        onToggleBrush: toggleBrushMode,
       }
     );
   }
@@ -444,9 +555,10 @@
     dom.alignmentFill.style.width = pct + "%";
     dom.btnUndo.disabled = appState.history.length === 0 || appState.solved;
 
-    // Update live Objective checklist & level pips
+    // Update live Objective checklist, brush UI & level pips
     renderLevelPips(appState.levelIndex);
     renderLegend(lvl);
+    syncBrushUi();
 
     // Update top HUD status pill & Status Display panel
     const parDelta = appState.moves - lvl.par;
@@ -535,12 +647,13 @@
     const prevAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
     const prevState = G0841.engine.cloneState(appState.chambers);
     appState.history.push(prevState);
-    appState.chambers = G0841.engine.applyOperator(appState.chambers, op);
+    appState.chambers = G0841.engine.applyOperator(appState.chambers, op, appState.brushMode);
     if (G0841.renderer.triggerAnimation) {
-      G0841.renderer.triggerAnimation(op, prevState);
+      G0841.renderer.triggerAnimation(op, prevState, appState.brushMode);
     }
     appState.moves += 1;
-    appState.lastOpLabel = op.label;
+    appState.lastOpLabel =
+      op.label + (op.kind === "rotate" && appState.brushMode === "zero" ? " ×2" : "");
     appState.hintOpId = null;
 
     const newAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
@@ -554,10 +667,15 @@
 
     if (newAligned > prevAligned && newAligned < total) {
       G0841.audio.playLock();
+      appState.halfLifeRemaining = Math.min(
+        appState.halfLifeTotal,
+        appState.halfLifeRemaining + 6
+      );
+      addLog("Chamber lock stabilized (+6.0s half-life).", "ok");
     }
 
     addLog(
-      op.label + " → " + newAligned + "/" + total + " aligned",
+      appState.lastOpLabel + " → " + newAligned + "/" + total + " aligned",
       newAligned === total ? "ok" : newAligned > prevAligned ? "info" : "normal"
     );
 
@@ -594,6 +712,26 @@
     addLog("Suggested optimal step: " + (op ? op.label : opId), "hint");
     syncOperatorButtonStates();
     drawBoard();
+  }
+
+  function handleDecayFailure() {
+    stopTimer();
+    appState.decayed = true;
+    appState.previewOpId = null;
+    appState.hintOpId = null;
+    updateHudAndBoard();
+    addLog("CRITICAL: Half-life expired — isotope containment reset required.", "hint");
+
+    const lvl = appState.level;
+    dom.completeTitle.textContent = lvl.code + " Half-Life Expired";
+    dom.completeSubtitle.textContent =
+      "Use HIGH-FRICTION carbon brushes to damp decay while aligning sockets.";
+    dom.completeOps.textContent = appState.moves + " / " + lvl.par;
+    dom.completeTime.textContent = formatTime(appState.elapsedMs);
+    dom.completeGrade.textContent = "T½";
+    dom.completeStars.innerHTML = '<span class="star-off">★★★</span>';
+    dom.btnCompleteNext.textContent = "Retry Protocol";
+    dom.modalComplete.classList.remove("hidden");
   }
 
   function handleLevelComplete() {
@@ -653,8 +791,15 @@
       return;
     }
 
-    if (appState.view !== "game" || appState.solved) return;
+    if (appState.view !== "game" || appState.solved || appState.decayed) return;
     if (!dom.modalHelp.classList.contains("hidden")) return;
+
+    // Flip half-life commutator brush contacts (F)
+    if (evt.code === "KeyF" && !evt.repeat) {
+      evt.preventDefault();
+      toggleBrushMode();
+      return;
+    }
 
     // Player movement keys (WASD / Arrow keys)
     if (appState.player && G0841.player && G0841.player.setKey(appState.player, evt.code, true)) {
@@ -754,6 +899,13 @@
     });
 
     dom.btnHint.addEventListener("click", triggerHint);
+    dom.btnBrushHigh.addEventListener("click", function () {
+      setBrushMode("high");
+    });
+    dom.btnBrushZero.addEventListener("click", function () {
+      setBrushMode("zero");
+    });
+    dom.hudBrushPill.addEventListener("click", toggleBrushMode);
     dom.btnUndo.addEventListener("click", undoMove);
     dom.btnReset.addEventListener("click", resetLevel);
     dom.btnLevels.addEventListener("click", function () {
@@ -771,6 +923,10 @@
     });
     dom.btnCompleteNext.addEventListener("click", function () {
       G0841.audio.playClick();
+      if (appState.decayed) {
+        loadLevel(appState.levelIndex);
+        return;
+      }
       if (appState.levelIndex < G0841.LEVELS.length - 1) {
         loadLevel(appState.levelIndex + 1);
       } else {
