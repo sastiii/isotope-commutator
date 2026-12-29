@@ -911,67 +911,68 @@
 
   /* ---------- LAYER 5B: HALF-LIFE BRUSH CONTACT CALIPERS ---------- */
   function drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, isHovered) {
-    const ring = level.rings[0];
-    if (!ring) return;
+    if (!level || !level.rings || !level.rings.length) return;
     const isZero = brushMode === "zero";
     const gap = isZero ? 22 : 11; // zero-friction retracts outward; high-friction clamps onto slip ring
     const color = isZero ? "#2dd4bf" : "#f59e0b";
     const glow = isZero ? "rgba(45, 212, 191, 0.72)" : "rgba(245, 158, 11, 0.72)";
-    const angles = [45, 135, 225, 315];
+    const angles = level.rings.length > 1 ? [45, 225] : [45, 135, 225, 315];
 
-    angles.forEach(function (deg, idx) {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const bx = ring.cx + (ring.r + gap) * Math.cos(rad);
-      const by = ring.cy + (ring.r + gap) * Math.sin(rad);
+    level.rings.forEach(function (ring) {
+      angles.forEach(function (deg, idx) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const bx = ring.cx + (ring.r + gap) * Math.cos(rad);
+        const by = ring.cy + (ring.r + gap) * Math.sin(rad);
 
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(rad + Math.PI / 2);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(rad + Math.PI / 2);
 
-      // Caliper bracket shoe
-      roundedRectPath(ctx, -13, -5, 26, 10, 3);
-      ctx.fillStyle = isZero ? "#0d292d" : "#2c200b";
-      ctx.fill();
-      ctx.lineWidth = isHovered ? 2.2 : 1.5;
-      ctx.strokeStyle = color;
-      if (isHovered || !isZero) {
-        ctx.shadowColor = glow;
-        ctx.shadowBlur = isHovered ? 12 : 7;
-      }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Carbon contact face strip facing the ring
-      ctx.fillStyle = color;
-      ctx.fillRect(-8, 3.5, 16, 2.2);
-
-      // Animated high-friction carbon sparks (flare with rotor velocity) OR zero-friction mag-lev wave
-      const primaryRotor = ctxState.rotors[ring.id] || { vel: 0 };
-      const speedFactor = Math.min(1, Math.abs(primaryRotor.vel) / 3.5);
-      if (!isZero) {
-        const sparkCount = speedFactor > 0.15 ? 4 : 2;
-        for (let s = 0; s < sparkCount; s++) {
-          const sp = (t * (3.8 + speedFactor * 4.5) + idx * 1.1 + s * (1 / sparkCount)) % 1;
-          const sx = (s % 2 === 0 ? -1 : 1) * (8 + sp * (14 + speedFactor * 10));
-          const sy = 5 + Math.sin(sp * Math.PI) * (5 + speedFactor * 4);
-          ctx.beginPath();
-          ctx.arc(sx, sy, (1.5 + speedFactor * 0.9) * (1 - sp * 0.5), 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(253, 224, 71, " + ((0.65 + speedFactor * 0.35) * (1 - sp)).toFixed(2) + ")";
-          ctx.fill();
+        // Caliper bracket shoe
+        roundedRectPath(ctx, -13, -5, 26, 10, 3);
+        ctx.fillStyle = isZero ? "#0d292d" : "#2c200b";
+        ctx.fill();
+        ctx.lineWidth = isHovered ? 2.2 : 1.5;
+        ctx.strokeStyle = color;
+        if (isHovered || !isZero) {
+          ctx.shadowColor = glow;
+          ctx.shadowBlur = isHovered ? 12 : 7;
         }
-      } else {
-        // Subtle levitation gap pulse lines between retracted shoe and ring
-        const wave = 0.45 + 0.35 * Math.sin(t * 5 + idx);
-        ctx.strokeStyle = "rgba(94, 234, 212, " + wave.toFixed(2) + ")";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-7, 9.5);
-        ctx.lineTo(7, 9.5);
         ctx.stroke();
-      }
+        ctx.shadowBlur = 0;
 
-      ctx.restore();
-      ctxState.hitTargets.push({ opId: "__brush_toggle__", x: bx, y: by, w: 28, h: 20 });
+        // Carbon contact face strip facing the ring
+        ctx.fillStyle = color;
+        ctx.fillRect(-8, 3.5, 16, 2.2);
+
+        // Animated high-friction carbon sparks (flare with rotor velocity) OR zero-friction mag-lev wave
+        const primaryRotor = ctxState.rotors[ring.id] || { vel: 0 };
+        const speedFactor = Math.min(1, Math.abs(primaryRotor.vel) / 3.5);
+        if (!isZero) {
+          const sparkCount = speedFactor > 0.15 ? 4 : 2;
+          for (let s = 0; s < sparkCount; s++) {
+            const sp = (t * (3.8 + speedFactor * 4.5) + idx * 1.1 + s * (1 / sparkCount)) % 1;
+            const sx = (s % 2 === 0 ? -1 : 1) * (8 + sp * (14 + speedFactor * 10));
+            const sy = 5 + Math.sin(sp * Math.PI) * (5 + speedFactor * 4);
+            ctx.beginPath();
+            ctx.arc(sx, sy, (1.5 + speedFactor * 0.9) * (1 - sp * 0.5), 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(253, 224, 71, " + ((0.65 + speedFactor * 0.35) * (1 - sp)).toFixed(2) + ")";
+            ctx.fill();
+          }
+        } else {
+          // Subtle levitation gap pulse lines between retracted shoe and ring
+          const wave = 0.45 + 0.35 * Math.sin(t * 5 + idx);
+          ctx.strokeStyle = "rgba(94, 234, 212, " + wave.toFixed(2) + ")";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-7, 9.5);
+          ctx.lineTo(7, 9.5);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+        ctxState.hitTargets.push({ opId: "__brush_toggle__", x: bx, y: by, w: 28, h: 20 });
+      });
     });
 
     // Half-life radial integrity arc around the RF Core
@@ -994,10 +995,15 @@
     const ring = level.rings[0];
     if (!ring) return;
 
-    const rOuter = ring.r + 14;
+    const isDualSideBySide =
+      level.rings.length === 2 && level.rings[0].cx !== level.rings[1].cx;
+    const leftEnd = isDualSideBySide
+      ? level.rings[0].cx - level.rings[0].r - 14
+      : ring.cx - (ring.r + 14);
+    const rightStart = isDualSideBySide
+      ? level.rings[1].cx + level.rings[1].r + 14
+      : ring.cx + (ring.r + 14);
     const leftStart = 28;
-    const leftEnd = ring.cx - rOuter;
-    const rightStart = ring.cx + rOuter;
     const rightEnd = 572;
 
     ctx.save();
