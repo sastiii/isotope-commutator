@@ -436,6 +436,30 @@
     });
   }
 
+  /* ---------- LAYER 2A: ALTERNATING FRICTION ROOMS (LEVEL 2) ---------- */
+  function drawFrictionZones(ctx, level) {
+    if (!level || !Array.isArray(level.frictionZones)) return;
+    level.frictionZones.forEach(function (z) {
+      const isZero = z.mode === "zero";
+      ctx.save();
+      ctx.fillStyle = isZero ? "rgba(45, 212, 191, 0.045)" : "rgba(245, 158, 11, 0.04)";
+      ctx.fillRect(z.x, z.y, z.w, z.h);
+
+      ctx.strokeStyle = isZero ? "rgba(45, 212, 191, 0.2)" : "rgba(245, 158, 11, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.strokeRect(z.x, z.y, z.w, z.h);
+      ctx.setLineDash([]);
+
+      ctx.font = "700 7px " + MONO;
+      ctx.fillStyle = isZero ? "rgba(94, 234, 212, 0.6)" : "rgba(252, 211, 77, 0.6)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(z.label || (isZero ? "ZERO-FRICTION" : "HIGH-FRICTION"), z.x + 8, z.y + 8);
+      ctx.restore();
+    });
+  }
+
   /* ---------- LAYER 2B: SPLIT LANES TO DUAL TARGET DESTINATIONS ---------- */
   function drawSplitLanes(ctx, level, t) {
     if (!level || !Array.isArray(level.splitLanes)) return;
@@ -1486,6 +1510,7 @@
     ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
 
     drawContainmentEnvironment(ctx, t);
+    drawFrictionZones(ctx, level);
     drawCyclotronZones(ctx, level, t, solved);
     drawSplitLanes(ctx, level, t);
     drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t);

@@ -260,8 +260,28 @@
     return bestId;
   }
 
+  function getZoneFrictionMode(player, level) {
+    if (!level || !Array.isArray(level.frictionZones)) return null;
+    for (let i = 0; i < level.frictionZones.length; i++) {
+      const z = level.frictionZones[i];
+      if (player.x >= z.x && player.x <= z.x + z.w && player.y >= z.y && player.y <= z.y + z.h) {
+        return z.mode;
+      }
+    }
+    return null;
+  }
+
   function stepPlayer(player, dt, level, nowMs) {
     const clampedDt = Math.min(Math.max(dt, 0), 0.05);
+
+    // Alternating room friction zones override movement physics when present
+    const zoneMode = getZoneFrictionMode(player, level);
+    const effectiveMode = zoneMode || player.brushMode;
+    const phys = BRUSH_PHYSICS[effectiveMode] || BRUSH_PHYSICS.high;
+    player.speedMax = phys.speedMax;
+    player.accel = phys.accel;
+    player.friction = phys.friction;
+    player.effectiveMode = effectiveMode;
 
     // Input direction vector
     let ix = (player.keys.right ? 1 : 0) - (player.keys.left ? 1 : 0);
@@ -277,7 +297,7 @@
     }
 
     // Apply damping / friction (near-zero glide inertia in zero-friction mode)
-    const inputDamp = player.brushMode === "zero" ? 0.18 : 0.42;
+    const inputDamp = effectiveMode === "zero" ? 0.18 : 0.42;
     const damp = Math.exp(-player.friction * (hasInput ? inputDamp : 1) * clampedDt);
     player.vx *= damp;
     player.vy *= damp;
@@ -373,7 +393,7 @@
     player.nearbyOpId = findNearbyOperator(player, level);
 
     // Update fading glide trail (visible in zero-friction mag-lev mode)
-    if (player.brushMode === "zero" && finalSpd > 26) {
+    if (effectiveMode === "zero" && finalSpd > 26) {
       player.trail.push({ x: player.x, y: player.y, alpha: 0.72 });
       if (player.trail.length > 18) player.trail.shift();
     }

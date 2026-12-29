@@ -125,6 +125,12 @@
         { x: 86, y: 105, r: 22, label: "ALPHA PAD", color: "#38bdf8" },
         { x: 514, y: 105, r: 22, label: "BETA PAD", color: "#2dd4bf" },
       ],
+      frictionZones: [
+        { x: 28, y: 52, w: 272, h: 248, mode: "high", label: "HIGH-FRICTION ROOM" },
+        { x: 300, y: 52, w: 272, h: 248, mode: "zero", label: "ZERO-FRICTION ROOM" },
+        { x: 28, y: 300, w: 272, h: 264, mode: "zero", label: "ZERO-FRICTION ROOM" },
+        { x: 300, y: 300, w: 272, h: 264, mode: "high", label: "HIGH-FRICTION ROOM" },
+      ],
       obstacles: [
         { id: "PYLON-N", x: 300, y: 125, r: 18, label: "PYLON" },
         { id: "PYLON-S", x: 300, y: 430, r: 18, label: "PYLON" },
