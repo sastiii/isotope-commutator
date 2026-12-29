@@ -7,7 +7,7 @@
 
   const dom = {};
   const appState = {
-    view: "menu", // 'menu' | 'game'
+    view: "start", // 'start' | 'levels' | 'game'
     levelIndex: 0,
     level: null,
     chambers: [],
@@ -37,10 +37,15 @@
     dom.soundIcon = document.getElementById("sound-icon");
     dom.btnHelp = document.getElementById("btn-help");
 
-    dom.viewMenu = document.getElementById("view-menu");
+    dom.viewStart = document.getElementById("view-start");
+    dom.viewLevels = document.getElementById("view-levels");
     dom.viewGame = document.getElementById("view-game");
-    dom.btnStartPrimary = document.getElementById("btn-start-primary");
-    dom.btnMenuGuide = document.getElementById("btn-menu-guide");
+    dom.btnStartPlay = document.getElementById("btn-start-play");
+    dom.btnStartLevels = document.getElementById("btn-start-levels");
+    dom.btnStartInstructions = document.getElementById("btn-start-instructions");
+    dom.startProgressPill = document.getElementById("start-progress-pill");
+    dom.startClearedVal = document.getElementById("start-cleared-val");
+    dom.btnLevelsBack = document.getElementById("btn-levels-back");
     dom.levelCardGrid = document.getElementById("level-card-grid");
     dom.menuProgressSummary = document.getElementById("menu-progress-summary");
 
@@ -208,18 +213,46 @@
       dom.levelCardGrid.appendChild(card);
     });
 
-    dom.menuProgressSummary.textContent =
-      completedCount + " / " + G0841.LEVELS.length + " Complete";
+    const summaryText = completedCount + " / " + G0841.LEVELS.length;
+    dom.menuProgressSummary.textContent = summaryText + " Complete";
+    if (dom.startProgressPill) dom.startProgressPill.textContent = summaryText;
+    if (dom.startClearedVal) dom.startClearedVal.textContent = summaryText;
   }
 
-  function showMenu() {
+  function setBodyMode(mode) {
+    document.body.classList.remove("mode-start", "mode-levels", "mode-game");
+    document.body.classList.add("mode-" + mode);
+  }
+
+  function showStart() {
     stopTimer();
     closeModals();
-    appState.view = "menu";
-    dom.viewMenu.classList.remove("hidden");
+    appState.view = "start";
+    setBodyMode("start");
+    dom.viewStart.classList.remove("hidden");
+    dom.viewLevels.classList.add("hidden");
     dom.viewGame.classList.add("hidden");
     dom.hudTelemetry.classList.add("hidden");
     renderMenuCards();
+  }
+
+  function showLevels() {
+    stopTimer();
+    closeModals();
+    appState.view = "levels";
+    setBodyMode("levels");
+    dom.viewStart.classList.add("hidden");
+    dom.viewLevels.classList.remove("hidden");
+    dom.viewGame.classList.add("hidden");
+    dom.hudTelemetry.classList.add("hidden");
+    renderMenuCards();
+  }
+
+  function getNextPlayableLevelIndex() {
+    for (let i = 0; i < G0841.LEVELS.length; i++) {
+      if (!appState.progress[G0841.LEVELS[i].code]) return i;
+    }
+    return 0;
   }
 
   function loadLevel(index) {
@@ -228,6 +261,7 @@
 
     closeModals();
     appState.view = "game";
+    setBodyMode("game");
     appState.levelIndex = index;
     appState.level = lvl;
     appState.chambers = G0841.engine.cloneState(lvl.initial);
@@ -239,7 +273,8 @@
     appState.logs = [];
     resetTimer();
 
-    dom.viewMenu.classList.add("hidden");
+    dom.viewStart.classList.add("hidden");
+    dom.viewLevels.classList.add("hidden");
     dom.viewGame.classList.remove("hidden");
     dom.hudTelemetry.classList.remove("hidden");
 
@@ -505,7 +540,7 @@
   function bindEvents() {
     dom.btnHome.addEventListener("click", function () {
       G0841.audio.playClick();
-      showMenu();
+      showStart();
     });
 
     dom.btnSound.addEventListener("click", function () {
@@ -515,7 +550,7 @@
     });
 
     dom.btnHelp.addEventListener("click", openHelp);
-    dom.btnMenuGuide.addEventListener("click", openHelp);
+    dom.btnStartInstructions.addEventListener("click", openHelp);
     dom.btnCloseHelp.addEventListener("click", function () {
       dom.modalHelp.classList.add("hidden");
     });
@@ -523,9 +558,19 @@
       dom.modalHelp.classList.add("hidden");
     });
 
-    dom.btnStartPrimary.addEventListener("click", function () {
+    dom.btnStartPlay.addEventListener("click", function () {
       G0841.audio.playClick();
-      loadLevel(0);
+      loadLevel(getNextPlayableLevelIndex());
+    });
+
+    dom.btnStartLevels.addEventListener("click", function () {
+      G0841.audio.playClick();
+      showLevels();
+    });
+
+    dom.btnLevelsBack.addEventListener("click", function () {
+      G0841.audio.playClick();
+      showStart();
     });
 
     dom.toggleTargetOverlay.addEventListener("change", function (evt) {
@@ -538,7 +583,7 @@
     dom.btnReset.addEventListener("click", resetLevel);
     dom.btnLevels.addEventListener("click", function () {
       G0841.audio.playClick();
-      showMenu();
+      showLevels();
     });
 
     dom.btnCompleteReplay.addEventListener("click", function () {
@@ -547,14 +592,14 @@
     });
     dom.btnCompleteMenu.addEventListener("click", function () {
       G0841.audio.playClick();
-      showMenu();
+      showLevels();
     });
     dom.btnCompleteNext.addEventListener("click", function () {
       G0841.audio.playClick();
       if (appState.levelIndex < G0841.LEVELS.length - 1) {
         loadLevel(appState.levelIndex + 1);
       } else {
-        showMenu();
+        showLevels();
       }
     });
 
@@ -569,7 +614,7 @@
     cacheDom();
     loadProgress();
     bindEvents();
-    renderMenuCards();
+    showStart();
   }
 
   if (document.readyState === "loading") {

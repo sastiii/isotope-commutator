@@ -94,21 +94,59 @@ input {
   color: var(--amber);
 }
 
-/* Precision drafting grid laboratory backdrop */
+/* Layered atmospheric laboratory backdrop (photo + precision drafting grid + vignette) */
 .lab-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background-color: var(--bg-bench);
+  overflow: hidden;
+}
+
+.lab-bg-photo {
+  position: absolute;
+  inset: -12px;
   background-image:
-    radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
-    radial-gradient(circle at 82% 88%, rgba(45, 212, 191, 0.06), transparent 42%),
-    linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 22% 18%, rgba(56, 189, 248, 0.14), transparent 44%),
+    radial-gradient(circle at 78% 82%, rgba(45, 212, 191, 0.1), transparent 46%),
+    url("../assets/lab-bg.jpg");
+  background-size: cover, cover, cover;
+  background-position: center, center, center;
+  background-repeat: no-repeat;
+  opacity: 0.42;
+  filter: saturate(1.08) contrast(1.04);
+  transition: opacity 420ms var(--ease-lab), transform 600ms var(--ease-lab), filter 420ms var(--ease-lab);
+}
+
+body.mode-start .lab-bg-photo {
+  opacity: 0.72;
+  filter: saturate(1.12) contrast(1.06);
+  transform: scale(1.02);
+}
+
+body.mode-levels .lab-bg-photo {
+  opacity: 0.48;
+  filter: blur(2px) saturate(1.05);
+}
+
+.lab-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
     linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+}
+
+.lab-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(8, 14, 21, 0.25) 0%, rgba(7, 12, 18, 0.72) 66%, rgba(5, 9, 14, 0.94) 100%),
+    linear-gradient(180deg, rgba(6, 11, 17, 0.65) 0%, rgba(6, 11, 17, 0.2) 35%, rgba(6, 11, 17, 0.28) 70%, rgba(6, 11, 17, 0.85) 100%);
 }
 
 /* Custom subtle scrollbars for operation log */
