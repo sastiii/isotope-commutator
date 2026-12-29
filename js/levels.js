@@ -106,6 +106,7 @@
         "Balance both separate cyclotron pathways: Alpha Loop (Left) and Beta Loop (Right). Route all 8 isotopes across the central Transfer Bridge and Phase-X link.",
       par: 7,
       halfLifeSec: 120,
+      destSyncWindowSec: 12,
       spawn: { x: 300, y: 505 },
       splitLanes: [
         {

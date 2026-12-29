@@ -1252,7 +1252,7 @@
   }
 
   /* ---------- LAYER 6C: CLEAR DESTINATION PADS (SINGLE OR DUAL EXIT) ---------- */
-  function drawDestinationPad(ctx, level, state, dcActive, visitedDests, t) {
+  function drawDestinationPad(ctx, level, state, dcActive, visitedDests, destSyncRemaining, t) {
     const list = Array.isArray(level && level.destinations)
       ? level.destinations
       : level && level.destination
@@ -1306,11 +1306,16 @@
 
       ctx.font = "700 7px " + MONO;
       ctx.fillStyle = visited ? "#34d399" : ready ? "#a7f3d0" : "#94a3b8";
-      ctx.fillText(
-        visited ? "LOCKED" : ready ? "ENTER" : aligned + "/" + level.target.length + " + DC",
-        0,
-        7
-      );
+      const subText = visited
+        ? destSyncRemaining > 0
+          ? "SYNC " + destSyncRemaining.toFixed(1) + "s"
+          : "LOCKED"
+        : ready
+        ? destSyncRemaining > 0
+          ? destSyncRemaining.toFixed(1) + "s LEFT"
+          : "ENTER"
+        : aligned + "/" + level.target.length + " + DC";
+      ctx.fillText(subText, 0, 7);
 
       ctx.restore();
     });
@@ -1521,7 +1526,7 @@
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawStaticObstacles(ctx, level);
     drawCapsules(ctx, level, ctxState.chambers, now);
-    drawDestinationPad(ctx, level, ctxState.chambers, dcActive, opts.visitedDests, t);
+    drawDestinationPad(ctx, level, ctxState.chambers, dcActive, opts.visitedDests, opts.destSyncRemaining || 0, t);
     drawHazardTrails(ctx, ctxState.player, t);
     drawPlayer(ctx, ctxState.player, level, t);
 

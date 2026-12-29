@@ -18,6 +18,7 @@
     brushMode: "high", // 'high' | 'zero'
     dcBreakerOpen: false,
     visitedDests: {},
+    destSyncRemaining: 0,
     halfLifeTotal: 90,
     halfLifeRemaining: 90,
     lastDecayWarnSec: 0,
@@ -200,20 +201,33 @@
           isDcActive()
         ) {
           let allVisited = true;
+          let anyVisited = false;
           for (let i = 0; i < destList.length; i++) {
             const d = destList[i];
             if (Math.hypot(appState.player.x - d.x, appState.player.y - d.y) <= d.r + 4) {
               if (!appState.visitedDests[d.label]) {
                 appState.visitedDests[d.label] = true;
+                if (appState.level.destSyncWindowSec && appState.destSyncRemaining <= 0) {
+                  appState.destSyncRemaining = appState.level.destSyncWindowSec;
+                }
                 G0841.audio.playLock();
                 addLog("Destination locked: " + d.label, "ok");
               }
             }
-            if (!appState.visitedDests[d.label]) allVisited = false;
+            if (appState.visitedDests[d.label]) anyVisited = true;
+            else allVisited = false;
           }
           if (allVisited) {
             handleLevelComplete();
             return;
+          }
+          if (anyVisited && appState.level.destSyncWindowSec) {
+            appState.destSyncRemaining = Math.max(0, appState.destSyncRemaining - dtSec);
+            if (appState.destSyncRemaining <= 0) {
+              appState.visitedDests = {};
+              G0841.audio.playDcTrip();
+              addLog("SYNC WINDOW EXPIRED — coordinate both targets within " + appState.level.destSyncWindowSec + "s!", "hint");
+            }
           }
         }
       }
@@ -409,6 +423,7 @@
     appState.brushMode = "high";
     appState.dcBreakerOpen = false;
     appState.visitedDests = {};
+    appState.destSyncRemaining = 0;
     appState.halfLifeTotal = lvl.halfLifeSec || 90;
     appState.halfLifeRemaining = appState.halfLifeTotal;
     appState.lastDecayWarnSec = 0;
@@ -675,6 +690,7 @@
         brushMode: appState.brushMode,
         dcActive: isDcActive(),
         visitedDests: appState.visitedDests,
+        destSyncRemaining: appState.destSyncRemaining,
         halfLifePct: appState.halfLifeRemaining / Math.max(1, appState.halfLifeTotal),
       },
       {
