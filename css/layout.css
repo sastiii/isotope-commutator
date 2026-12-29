@@ -326,13 +326,63 @@
   flex: 1;
 }
 
-.commutator-svg {
+.commutator-svg,
+.cyclotron-canvas {
   width: 100%;
   max-width: 560px;
-  max-height: 540px;
+  aspect-ratio: 1 / 1;
   height: auto;
   display: block;
   user-select: none;
+  border-radius: 12px;
+}
+
+.zone-legend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 6px 10px;
+  background: rgba(7, 13, 21, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.14);
+  border-radius: var(--radius-sm);
+}
+.zone-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.zk-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.zk-boundary {
+  background: rgba(245, 158, 11, 0.65);
+  border: 1px solid #f59e0b;
+}
+.zk-ring {
+  background: rgba(56, 189, 248, 0.35);
+  border: 1px solid #38bdf8;
+}
+.zk-gate {
+  background: rgba(45, 212, 191, 0.35);
+  border: 1px solid #2dd4bf;
+}
+.zk-core {
+  background: rgba(167, 139, 250, 0.35);
+  border: 1px solid #a78bfa;
+}
+.zk-lock {
+  background: rgba(52, 211, 153, 0.45);
+  border: 1px solid #34d399;
 }
 
 .console-column {

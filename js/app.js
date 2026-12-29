@@ -59,7 +59,7 @@
     dom.benchLevelTitle = document.getElementById("bench-level-title");
     dom.toggleTargetOverlay = document.getElementById("toggle-target-overlay");
     dom.btnHint = document.getElementById("btn-hint");
-    dom.commutatorSvg = document.getElementById("commutator-svg");
+    dom.commutatorCanvas = document.getElementById("cyclotron-canvas");
     dom.alignmentPct = document.getElementById("alignment-pct");
     dom.alignmentFill = document.getElementById("alignment-fill");
 
@@ -405,7 +405,7 @@
   function drawBoard() {
     if (!appState.level) return;
     G0841.renderer.renderLevel(
-      dom.commutatorSvg,
+      dom.commutatorCanvas,
       appState.level,
       appState.chambers,
       {
@@ -522,8 +522,12 @@
 
     startTimer();
     const prevAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
-    appState.history.push(G0841.engine.cloneState(appState.chambers));
+    const prevState = G0841.engine.cloneState(appState.chambers);
+    appState.history.push(prevState);
     appState.chambers = G0841.engine.applyOperator(appState.chambers, op);
+    if (G0841.renderer.triggerAnimation) {
+      G0841.renderer.triggerAnimation(op, prevState);
+    }
     appState.moves += 1;
     appState.lastOpLabel = op.label;
     appState.hintOpId = null;

@@ -1,119 +1,480 @@
-/* G0841 Isotope Commutator — Precision Interactive SVG Renderer */
+/* G0841 Isotope Commutator — High-DPI 2D Canvas Cyclotron Containment Renderer */
 (function (global) {
   "use strict";
 
   const G0841 = (global.G0841 = global.G0841 || {});
-  const SVG_NS = "http://www.w3.org/2000/svg";
 
-  function el(tag, attrs, parent) {
-    const node = document.createElementNS(SVG_NS, tag);
-    if (attrs) {
-      Object.keys(attrs).forEach(function (k) {
-        node.setAttribute(k, String(attrs[k]));
-      });
-    }
-    if (parent) parent.appendChild(node);
-    return node;
-  }
+  const LOGICAL_SIZE = 600;
+  const CX = 300;
+  const CY = 300;
+  const MONO = '"Cascadia Code", "JetBrains Mono", Consolas, monospace';
 
-  function createDefs(svg) {
-    const defs = el("defs", null, svg);
+  const ctxState = {
+    canvas: null,
+    ctx: null,
+    dpr: 1,
+    level: null,
+    chambers: [],
+    options: {},
+    handlers: {},
+    hitTargets: [], // { opId, x, y, w, h, lineA?, lineB? }
+    hoveredOpId: null,
+    rafId: null,
+    startTime: performance.now(),
+    anim: null, // { op, prevChambers, startMs, duration }
+    solvePulseStart: 0,
+    lastSolved: false,
+    eventsBound: false,
+    resizeObserver: null,
+  };
 
-    const bgGrad = el(
-      "radialGradient",
-      { id: "chamber-core-glow", cx: "50%", cy: "50%", r: "50%" },
-      defs
-    );
-    el("stop", { offset: "0%", "stop-color": "#38bdf8", "stop-opacity": "0.14" }, bgGrad);
-    el("stop", { offset: "100%", "stop-color": "#38bdf8", "stop-opacity": "0" }, bgGrad);
-
-    const gridPat = el(
-      "pattern",
-      { id: "bench-ticks", width: "30", height: "30", patternUnits: "userSpaceOnUse" },
-      defs
-    );
-    el("circle", { cx: "15", cy: "15", r: "0.9", fill: "#284056", opacity: "0.55" }, gridPat);
-  }
-
-  function renderLevel(svg, level, state, options, handlers) {
-    const showTarget = options.showTarget !== false;
-    const previewOpId = options.previewOpId || null;
-    const hintOpId = options.hintOpId || null;
-    const solved = Boolean(options.solved);
-
-    svg.innerHTML = "";
-    createDefs(svg);
-
-    const previewOp = previewOpId
-      ? level.operators.find(function (op) { return op.id === previewOpId; })
-      : null;
-    const affectedIds = previewOp
-      ? new Set(G0841.engine.getAffectedChambers(previewOp))
-      : new Set();
-
-    // Subtle calibration plate background & futuristic cyclotron Dee arcs
-    const bgGroup = el("g", { class: "svg-layer-bg" }, svg);
-    el("rect", { x: 8, y: 8, width: 584, height: 584, rx: 16, fill: "url(#bench-ticks)" }, bgGroup);
-    el("circle", { cx: 300, cy: 300, r: 256, fill: "url(#chamber-core-glow)" }, bgGroup);
-    // Cyclotron Dee-electrode atmospheric arcs
-    el("path", { d: "M 294 62 A 238 238 0 0 0 294 538 Z", class: "svg-dee-arc" }, bgGroup);
-    el("path", { d: "M 306 62 A 238 238 0 0 1 306 538 Z", class: "svg-dee-arc" }, bgGroup);
-    el("circle", { cx: 300, cy: 300, r: 244, class: "svg-flux-ring" }, bgGroup);
-    el("line", { x1: 300, y1: 28, x2: 300, y2: 572, stroke: "#182838", "stroke-width": 1 }, bgGroup);
-    el("line", { x1: 28, y1: 300, x2: 572, y2: 300, stroke: "#182838", "stroke-width": 1 }, bgGroup);
-    el(
-      "circle",
-      { cx: 300, cy: 300, r: 262, fill: "none", stroke: "#1d3043", "stroke-width": 1, "stroke-dasharray": "4 8" },
-      bgGroup
-    );
-
-    // Degree tick marks around outer bezel
-    for (let deg = 0; deg < 360; deg += 15) {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const major = deg % 45 === 0;
-      const r1 = major ? 250 : 255;
-      const r2 = 262;
-      el(
-        "line",
-        {
-          x1: 300 + r1 * Math.cos(rad),
-          y1: 300 + r1 * Math.sin(rad),
-          x2: 300 + r2 * Math.cos(rad),
-          y2: 300 + r2 * Math.sin(rad),
-          stroke: major ? "#35536f" : "#22364a",
-          "stroke-width": major ? 1.6 : 1,
-        },
-        bgGroup
-      );
+  function setupCanvas(canvas) {
+    if (ctxState.canvas !== canvas) {
+      ctxState.canvas = canvas;
+      ctxState.ctx = canvas.getContext("2d");
+      ctxState.eventsBound = false;
     }
 
-    // Visual rings
-    const ringGroup = el("g", { class: "svg-layer-rings" }, svg);
-    level.rings.forEach(function (ring) {
-      const isHighlighted = previewOp && previewOp.kind === "rotate" && previewOp.ring === ring.id;
-      const hintOp = hintOpId
-        ? level.operators.find(function (op) { return op.id === hintOpId; })
-        : null;
-      const isHinted = hintOp && hintOp.kind === "rotate" && hintOp.ring === ring.id;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const cssSize = rect.width > 60 ? Math.min(rect.width, 600) : 560;
+    const targetW = Math.round(cssSize * dpr);
+    const targetH = Math.round(cssSize * dpr);
 
-      el("circle", { cx: ring.cx, cy: ring.cy, r: ring.r, class: "svg-ring-track" }, ringGroup);
-      el(
-        "circle",
-        {
-          cx: ring.cx,
-          cy: ring.cy,
-          r: ring.r,
-          class:
-            "svg-ring-wire" +
-            (isHighlighted ? " is-highlighted" : "") +
-            (isHinted ? " is-hinted" : ""),
-        },
-        ringGroup
-      );
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctxState.dpr = targetW / LOGICAL_SIZE;
+
+    if (!ctxState.eventsBound) {
+      bindCanvasEvents(canvas);
+      ctxState.eventsBound = true;
+    }
+
+    if (!ctxState.rafId) {
+      const loop = function (now) {
+        drawFrame(now);
+        ctxState.rafId = requestAnimationFrame(loop);
+      };
+      ctxState.rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function getLogicalPoint(evt) {
+    const rect = ctxState.canvas.getBoundingClientRect();
+    return {
+      x: ((evt.clientX - rect.left) / rect.width) * LOGICAL_SIZE,
+      y: ((evt.clientY - rect.top) / rect.height) * LOGICAL_SIZE,
+    };
+  }
+
+  function distToSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+    let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function findHitOp(pt) {
+    // Check pill/button hits first
+    for (let i = ctxState.hitTargets.length - 1; i >= 0; i--) {
+      const t = ctxState.hitTargets[i];
+      if (
+        pt.x >= t.x - t.w / 2 - 4 &&
+        pt.x <= t.x + t.w / 2 + 4 &&
+        pt.y >= t.y - t.h / 2 - 4 &&
+        pt.y <= t.y + t.h / 2 + 4
+      ) {
+        return t.opId;
+      }
+    }
+    // Check bridge line proximity
+    for (let i = ctxState.hitTargets.length - 1; i >= 0; i--) {
+      const t = ctxState.hitTargets[i];
+      if (t.lineA && t.lineB) {
+        if (distToSegment(pt.x, pt.y, t.lineA.x, t.lineA.y, t.lineB.x, t.lineB.y) <= 13) {
+          return t.opId;
+        }
+      }
+    }
+    return null;
+  }
+
+  function bindCanvasEvents(canvas) {
+    canvas.addEventListener("pointermove", function (evt) {
+      if (!ctxState.level) return;
+      const opId = findHitOp(getLogicalPoint(evt));
+      canvas.style.cursor = opId ? "pointer" : "default";
+      if (opId !== ctxState.hoveredOpId) {
+        ctxState.hoveredOpId = opId;
+        if (ctxState.handlers.onHover) ctxState.handlers.onHover(opId);
+      }
     });
 
-    // Bridge / Cross / Radial swap operators
-    const bridgeGroup = el("g", { class: "svg-layer-bridges" }, svg);
+    canvas.addEventListener("pointerleave", function () {
+      canvas.style.cursor = "default";
+      if (ctxState.hoveredOpId !== null) {
+        ctxState.hoveredOpId = null;
+        if (ctxState.handlers.onHover) ctxState.handlers.onHover(null);
+      }
+    });
+
+    canvas.addEventListener("click", function (evt) {
+      if (!ctxState.level) return;
+      const opId = findHitOp(getLogicalPoint(evt));
+      if (opId && ctxState.handlers.onApply) {
+        ctxState.handlers.onApply(opId);
+      }
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      if (ctxState.resizeObserver) ctxState.resizeObserver.disconnect();
+      ctxState.resizeObserver = new ResizeObserver(function () {
+        if (ctxState.canvas) setupCanvas(ctxState.canvas);
+      });
+      ctxState.resizeObserver.observe(canvas);
+    }
+  }
+
+  function roundedRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function chamferRectPath(ctx, x, y, w, h, c) {
+    ctx.beginPath();
+    ctx.moveTo(x + c, y);
+    ctx.lineTo(x + w - c, y);
+    ctx.lineTo(x + w, y + c);
+    ctx.lineTo(x + w, y + h - c);
+    ctx.lineTo(x + w - c, y + h);
+    ctx.lineTo(x + c, y + h);
+    ctx.lineTo(x, y + h - c);
+    ctx.lineTo(x, y + c);
+    ctx.closePath();
+  }
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  /* ---------- LAYER 1: LABORATORY BOUNDARIES & CONTAINMENT BAY ---------- */
+  function drawContainmentEnvironment(ctx, t) {
+    // Deep vacuum-chamber floor base
+    const bgGrad = ctx.createRadialGradient(CX, CY, 25, CX, CY, 340);
+    bgGrad.addColorStop(0, "#102032");
+    bgGrad.addColorStop(0.55, "#0a1420");
+    bgGrad.addColorStop(1, "#060b12");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+
+    // Outer reinforced bulkhead frame
+    ctx.save();
+    chamferRectPath(ctx, 10, 10, 580, 580, 26);
+    ctx.fillStyle = "#0b131d";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#263f57";
+    ctx.stroke();
+
+    // Inner containment shield wall perimeter (Zone-A Boundary)
+    chamferRectPath(ctx, 22, 22, 556, 556, 20);
+    const floorGrad = ctx.createRadialGradient(CX, CY, 16, CX, CY, 290);
+    floorGrad.addColorStop(0, "#0f2234");
+    floorGrad.addColorStop(0.7, "#0b1623");
+    floorGrad.addColorStop(1, "#08101a");
+    ctx.fillStyle = floorGrad;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+    ctx.stroke();
+
+    // Clip interior for grid & hazard rails
+    ctx.save();
+    chamferRectPath(ctx, 22, 22, 556, 556, 20);
+    ctx.clip();
+
+    // Precision drafting floor grid
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
+    ctx.lineWidth = 1;
+    for (let g = 30; g < 600; g += 30) {
+      ctx.beginPath();
+      ctx.moveTo(g, 22);
+      ctx.lineTo(g, 578);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(22, g);
+      ctx.lineTo(578, g);
+      ctx.stroke();
+    }
+
+    // Subtle safety hazard caution stripes along Top & Bottom containment boundaries
+    function drawHazardBar(y) {
+      ctx.save();
+      ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
+      ctx.fillRect(110, y, 380, 9);
+      ctx.beginPath();
+      ctx.rect(110, y, 380, 9);
+      ctx.clip();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.34)";
+      ctx.lineWidth = 4;
+      for (let x = 96; x < 510; x += 16) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + 12);
+        ctx.lineTo(x + 12, y - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.32)";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(110, y, 380, 9);
+    }
+    drawHazardBar(22);
+    drawHazardBar(569);
+
+    // Subtle pulsing perimeter glow lines on Left & Right shielding walls
+    const wallAlpha = 0.25 + 0.1 * Math.sin(t * 2.1);
+    ctx.strokeStyle = "rgba(56, 189, 248, " + wallAlpha.toFixed(3) + ")";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(25, 150);
+    ctx.lineTo(25, 450);
+    ctx.moveTo(575, 150);
+    ctx.lineTo(575, 450);
+    ctx.stroke();
+
+    ctx.restore(); // end clip
+
+    // Corner structural stanchions / bolts
+    const corners = [
+      [34, 34], [566, 34], [34, 566], [566, 566],
+      [16, 160], [584, 160], [16, 440], [584, 440],
+    ];
+    corners.forEach(function (pt) {
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#162638";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#3c5f7f";
+      ctx.stroke();
+    });
+
+    // Zone-A Boundary & Sector labels
+    ctx.font = "700 8.5px " + MONO;
+    ctx.fillStyle = "rgba(245, 158, 11, 0.72)";
+    ctx.textAlign = "left";
+    ctx.fillText("ZONE-A // CONTAINMENT BOUNDARY", 38, 47);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(125, 211, 252, 0.58)";
+    ctx.fillText("SHIELDING: ACTIVE", 562, 47);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(100, 124, 148, 0.75)";
+    ctx.fillText("BAY-G0841 // FLOOR SCALE 1:12", 38, 560);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(45, 212, 191, 0.65)";
+    ctx.fillText("VACUUM: 1.2e-7 TORR", 562, 560);
+
+    // Cardinal compass ticks
+    ctx.font = "700 9px " + MONO;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.5)";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("N · 000°", CX, 40);
+    ctx.fillText("S · 180°", CX, 560);
+    ctx.save();
+    ctx.translate(40, CY);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("W · 270°", 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(560, CY);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillText("E · 090°", 0, 0);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /* ---------- LAYER 2: CYCLOTRON DEE CAVITIES & OUTER MAGNETIC FIELD ---------- */
+  function drawCyclotronZones(ctx, level, t, solved) {
+    const outerR = Math.max.apply(
+      null,
+      level.rings.map(function (r) { return r.r; })
+    );
+    const fieldR = Math.min(256, outerR + 50);
+
+    // Circular magnetic containment field zone
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX, CY, fieldR, 0, Math.PI * 2);
+    ctx.fillStyle = solved ? "rgba(45, 212, 191, 0.05)" : "rgba(14, 165, 233, 0.035)";
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = solved ? "rgba(52, 211, 153, 0.45)" : "rgba(56, 189, 248, 0.22)";
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Cyclotron Dee-electrode chambers (left & right semicircles)
+    const deeR = fieldR - 14;
+    ctx.beginPath();
+    ctx.arc(CX - 5, CY, deeR, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(56, 189, 248, 0.035)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(CX + 5, CY, deeR, -Math.PI / 2, Math.PI / 2);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(45, 212, 191, 0.03)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(45, 212, 191, 0.14)";
+    ctx.stroke();
+
+    // Main crosshairs
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.1)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(CX - fieldR, CY);
+    ctx.lineTo(CX + fieldR, CY);
+    ctx.moveTo(CX, CY - fieldR);
+    ctx.lineTo(CX, CY + fieldR);
+    ctx.stroke();
+
+    // Outer calibrated degree ticks
+    for (let deg = 0; deg < 360; deg += 10) {
+      const rad = ((deg - 90) * Math.PI) / 180;
+      const major = deg % 30 === 0;
+      const r1 = fieldR - (major ? 10 : 5);
+      const r2 = fieldR;
+      ctx.beginPath();
+      ctx.moveTo(CX + r1 * Math.cos(rad), CY + r1 * Math.sin(rad));
+      ctx.lineTo(CX + r2 * Math.cos(rad), CY + r2 * Math.sin(rad));
+      ctx.strokeStyle = major ? "rgba(125, 211, 252, 0.35)" : "rgba(71, 102, 133, 0.25)";
+      ctx.lineWidth = major ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    // Rotating outer flux scanner arc
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(t * 0.22);
+    ctx.beginPath();
+    ctx.arc(0, 0, fieldR - 6, 0, Math.PI * 0.42);
+    ctx.strokeStyle = solved ? "rgba(52, 211, 153, 0.65)" : "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, fieldR - 6, Math.PI, Math.PI * 1.42);
+    ctx.strokeStyle = solved ? "rgba(45, 212, 191, 0.55)" : "rgba(45, 212, 191, 0.4)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /* ---------- LAYER 3: RING BEAM PATHWAYS ---------- */
+  function drawRingPathways(ctx, level, previewOp, hintOp, t) {
+    level.rings.forEach(function (ring, rIdx) {
+      const isHighlighted = previewOp && previewOp.kind === "rotate" && previewOp.ring === ring.id;
+      const isHinted = hintOp && hintOp.kind === "rotate" && hintOp.ring === ring.id;
+
+      ctx.save();
+
+      // Broad shielded pathway bed (Zone-B)
+      ctx.beginPath();
+      ctx.arc(ring.cx, ring.cy, ring.r, 0, Math.PI * 2);
+      ctx.lineWidth = 28;
+      ctx.strokeStyle = isHinted
+        ? "rgba(245, 158, 11, 0.16)"
+        : isHighlighted
+        ? "rgba(56, 189, 248, 0.16)"
+        : "rgba(18, 36, 54, 0.85)";
+      ctx.stroke();
+
+      // Pathway outer/inner rail borders
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isHinted
+        ? "rgba(245, 158, 11, 0.72)"
+        : isHighlighted
+        ? "rgba(56, 189, 248, 0.78)"
+        : "rgba(56, 189, 248, 0.24)";
+      ctx.beginPath();
+      ctx.arc(ring.cx, ring.cy, ring.r + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ring.cx, ring.cy, ring.r - 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Center animated beam current line
+      ctx.beginPath();
+      ctx.arc(ring.cx, ring.cy, ring.r, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isHinted
+        ? "#f59e0b"
+        : isHighlighted
+        ? "#38bdf8"
+        : "rgba(56, 189, 248, 0.42)";
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = (rIdx % 2 === 0 ? -1 : 1) * t * 22;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Orbiting beam energy particles along the pathway
+      const particleCount = level.rings.length > 1 ? 3 : 4;
+      for (let i = 0; i < particleCount; i++) {
+        const dir = rIdx % 2 === 0 ? 1 : -1;
+        const ang = dir * t * (0.6 + rIdx * 0.25) + (i * Math.PI * 2) / particleCount;
+        const px = ring.cx + ring.r * Math.cos(ang);
+        const py = ring.cy + ring.r * Math.sin(ang);
+        ctx.beginPath();
+        ctx.arc(px, py, isHighlighted || isHinted ? 3.2 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = isHinted ? "#fbbf24" : "#7dd3fc";
+        ctx.shadowColor = isHinted ? "#f59e0b" : "#38bdf8";
+        ctx.shadowBlur = 8;
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // Subtle ring zone label tucked cleanly at 135°
+      const labelAng = ((135 - 90) * Math.PI) / 180;
+      const lx = ring.cx + (ring.r + 24) * Math.cos(labelAng);
+      const ly = ring.cy + (ring.r + 24) * Math.sin(labelAng);
+      ctx.font = "700 7.5px " + MONO;
+      ctx.fillStyle = "rgba(125, 211, 252, 0.65)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ring.label + " PATH", lx, ly);
+
+      ctx.restore();
+    });
+  }
+
+  /* ---------- LAYER 4: TRANSFER PATHWAYS / GATE BRIDGES ---------- */
+  function drawTransferPathways(ctx, level, previewOpId, hintOpId, t) {
     level.operators.forEach(function (op) {
       if (op.kind === "rotate" || !op.pairs || !op.pairs.length) return;
       const pair = op.pairs[0];
@@ -126,248 +487,433 @@
       const isHighlighted = previewOpId === op.id;
       const isHinted = hintOpId === op.id;
 
-      const g = el(
-        "g",
-        {
-          class:
-            "svg-bridge-group" +
-            (isCross ? " bridge-cross" : "") +
-            (isRadial ? " bridge-radial" : "") +
-            (isHighlighted ? " is-highlighted" : "") +
-            (isHinted ? " is-hinted" : ""),
-          role: "button",
-          tabindex: "0",
-          "aria-label": op.label + ": " + op.desc,
-        },
-        bridgeGroup
-      );
+      const baseColor = isCross ? "#f59e0b" : isRadial ? "#a78bfa" : "#2dd4bf";
+      const activeColor = isHinted ? "#fbbf24" : baseColor;
 
-      el("line", { x1: cA.x, y1: cA.y, x2: cB.x, y2: cB.y, class: "svg-bridge-line" }, g);
-      el("line", { x1: cA.x, y1: cA.y, x2: cB.x, y2: cB.y, class: "svg-bridge-core" }, g);
+      ctx.save();
 
+      // Wide shielded transfer conduit bed (Zone-C)
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cA.x, cA.y);
+      ctx.lineTo(cB.x, cB.y);
+      ctx.lineWidth = isHighlighted || isHinted ? 20 : 16;
+      ctx.strokeStyle = isHighlighted || isHinted ? "rgba(18, 36, 52, 0.96)" : "rgba(13, 25, 38, 0.9)";
+      ctx.stroke();
+
+      // Outer conduit energy rim
+      ctx.beginPath();
+      ctx.moveTo(cA.x, cA.y);
+      ctx.lineTo(cB.x, cB.y);
+      ctx.lineWidth = isHighlighted || isHinted ? 9 : 6;
+      ctx.strokeStyle = activeColor;
+      ctx.globalAlpha = isHighlighted || isHinted ? 0.42 : 0.2;
+      if (isHighlighted || isHinted) {
+        ctx.shadowColor = activeColor;
+        ctx.shadowBlur = 14;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+
+      // Dashed traveling conduit current
+      ctx.beginPath();
+      ctx.moveTo(cA.x, cA.y);
+      ctx.lineTo(cB.x, cB.y);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = isHighlighted || isHinted ? activeColor : "rgba(148, 195, 224, 0.55)";
+      ctx.setLineDash([5, 6]);
+      ctx.lineDashOffset = -t * 18;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving energy shuttle pulse along the transfer pathway
+      const pulse = (Math.sin(t * 2.6 + pair[0]) + 1) * 0.5;
+      const px = cA.x + (cB.x - cA.x) * pulse;
+      const py = cA.y + (cB.y - cA.y) * pulse;
+      ctx.beginPath();
+      ctx.arc(px, py, isHighlighted || isHinted ? 3.5 : 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = activeColor;
+      ctx.fill();
+
+      // Interactive Gate Control Pill
       const mx = (cA.x + cB.x) / 2;
       const my = (cA.y + cB.y) / 2 + (op.ui && op.ui.offsetY ? op.ui.offsetY : 0);
-
-      const pill = el("g", { class: "svg-bridge-pill" }, g);
       const pillText = (op.ui && op.ui.pillText) || op.label;
-      const pillW = Math.max(54, pillText.length * 7.2 + 16);
-      el(
-        "rect",
-        { x: mx - pillW / 2, y: my - 11, width: pillW, height: 22, rx: 11 },
-        pill
-      );
-      const t = el("text", { x: mx, y: my + 3.5, "text-anchor": "middle" }, pill);
-      t.textContent = pillText;
+      const w = Math.max(58, pillText.length * 7.2 + 18);
+      const h = 23;
 
-      bindInteractive(g, op.id, handlers);
+      roundedRectPath(ctx, mx - w / 2, my - h / 2, w, h, 11.5);
+      ctx.fillStyle = isHinted ? "#2d200a" : isHighlighted ? "#112b38" : "#0e1a27";
+      ctx.fill();
+      ctx.lineWidth = isHighlighted || isHinted ? 2 : 1.5;
+      ctx.strokeStyle = isHighlighted || isHinted ? activeColor : "rgba(92, 134, 168, 0.72)";
+      if (isHighlighted || isHinted) {
+        ctx.shadowColor = activeColor;
+        ctx.shadowBlur = 10;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.font = "700 9.5px " + MONO;
+      ctx.fillStyle = isHinted ? "#fde68a" : isHighlighted ? "#f0f9ff" : "#cce1f4";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pillText, mx, my + 0.5);
+
+      ctxState.hitTargets.push({ opId: op.id, x: mx, y: my, w: w, h: h, lineA: cA, lineB: cB });
+      ctx.restore();
     });
+  }
 
-    // Rotary controls on board
-    const rotorGroup = el("g", { class: "svg-layer-rotors" }, svg);
-    // Center cyclotron core readout
-    const alignedCount = G0841.engine.countAligned(state, level.target);
-    const corePct = Math.round((alignedCount / level.target.length) * 100);
-    el(
-      "circle",
-      {
-        cx: 300,
-        cy: 300,
-        r: 25,
-        fill: "#0c1723",
-        stroke: solved ? "#34d399" : "#2f5777",
-        "stroke-width": 1.8,
-      },
-      rotorGroup
-    );
-    const coreTxt = el(
-      "text",
-      {
-        x: 300,
-        y: 298,
-        "text-anchor": "middle",
-        fill: solved ? "#6ee7b7" : "#7dd3fc",
-        "font-family": "var(--font-mono)",
-        "font-size": 7.5,
-        "font-weight": 700,
-        "letter-spacing": "0.08em",
-      },
-      rotorGroup
-    );
-    coreTxt.textContent = "G0841";
-    const coreSub = el(
-      "text",
-      {
-        x: 300,
-        y: 309,
-        "text-anchor": "middle",
-        fill: solved ? "#34d399" : "#98aec3",
-        "font-family": "var(--font-mono)",
-        "font-size": 8,
-        "font-weight": 700,
-      },
-      rotorGroup
-    );
-    coreSub.textContent = corePct + "%";
+  /* ---------- LAYER 5: CYCLOTRON CORE & ROTARY BUTTONS ---------- */
+  function drawCoreAndRotors(ctx, level, state, previewOpId, hintOpId, solved, t) {
+    const aligned = G0841.engine.countAligned(state, level.target);
+    const pct = Math.round((aligned / level.target.length) * 100);
 
+    // Core Zone halo (Zone-E)
+    const corePulse = 1 + 0.06 * Math.sin(t * 3.1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(CX, CY, 34 * corePulse, 0, Math.PI * 2);
+    ctx.fillStyle = solved ? "rgba(52, 211, 153, 0.14)" : "rgba(167, 139, 250, 0.08)";
+    ctx.fill();
+
+    // Rotating core containment ring
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(-t * 0.9);
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.strokeStyle = solved ? "rgba(52, 211, 153, 0.65)" : "rgba(167, 139, 250, 0.42)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([7, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Solid core hub
+    ctx.beginPath();
+    ctx.arc(CX, CY, 25, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b1622";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = solved ? "#34d399" : "#38bdf8";
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 7.5px " + MONO;
+    ctx.fillStyle = solved ? "#6ee7b7" : "#7dd3fc";
+    ctx.fillText("RF CORE", CX, CY - 6);
+    ctx.font = "800 10px " + MONO;
+    ctx.fillStyle = solved ? "#34d399" : "#e4eef7";
+    ctx.fillText(pct + "%", CX, CY + 6);
+
+    // Expanding shockwave on solve
+    if (solved && ctxState.solvePulseStart > 0) {
+      const elapsed = (performance.now() - ctxState.solvePulseStart) / 900;
+      if (elapsed < 1) {
+        const rad = 26 + elapsed * 240;
+        ctx.beginPath();
+        ctx.arc(CX, CY, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(52, 211, 153, " + ((1 - elapsed) * 0.75).toFixed(3) + ")";
+        ctx.lineWidth = 4 * (1 - elapsed);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Interactive Rotor buttons
     level.operators.forEach(function (op) {
       if (op.kind !== "rotate" || !op.ui) return;
       const isHighlighted = previewOpId === op.id;
       const isHinted = hintOpId === op.id;
-
-      const g = el(
-        "g",
-        {
-          class:
-            "svg-rotor-btn" +
-            (isHighlighted ? " is-highlighted" : "") +
-            (isHinted ? " is-hinted" : ""),
-          role: "button",
-          tabindex: "0",
-          "aria-label": op.label + ": " + op.desc,
-        },
-        rotorGroup
-      );
-
       const label = op.ui.text || op.label;
-      const w = Math.max(58, label.length * 7.6 + 16);
-      el("rect", { x: op.ui.x - w / 2, y: op.ui.y - 14, width: w, height: 28, rx: 14 }, g);
-      const t = el("text", { x: op.ui.x, y: op.ui.y + 4, "text-anchor": "middle" }, g);
-      t.textContent = label;
+      const w = Math.max(60, label.length * 7.6 + 18);
+      const h = 28;
+      const stroke = isHinted ? "#fbbf24" : isHighlighted ? "#38bdf8" : "#355a7a";
 
-      bindInteractive(g, op.id, handlers);
-    });
-
-    // Chambers & Active Isotope Capsules
-    const chamberGroup = el(
-      "g",
-      { class: "svg-layer-chambers" + (solved ? " svg-solved-flash" : "") },
-      svg
-    );
-
-    const chamberRadius = level.chambers.length >= 8 ? 33 : 38;
-
-    level.chambers.forEach(function (ch, idx) {
-      const currentIsoId = state[idx];
-      const targetIsoId = level.target[idx];
-      const iso = G0841.ISOTOPES[currentIsoId];
-      const targetIso = G0841.ISOTOPES[targetIsoId];
-      const locked = currentIsoId === targetIsoId;
-      const preview = affectedIds.has(idx);
-
-      const g = el(
-        "g",
-        {
-          class:
-            "svg-chamber" +
-            (locked ? " is-locked" : "") +
-            (preview ? " is-preview" : ""),
-          transform: "translate(" + ch.x + ", " + ch.y + ")",
-        },
-        chamberGroup
-      );
-
-      // Outer collector socket collar
-      el("circle", { cx: 0, cy: 0, r: chamberRadius + 6, class: "svg-chamber-socket" }, g);
-
-      // Target color ring indicator inside collar
-      el(
-        "circle",
-        {
-          cx: 0,
-          cy: 0,
-          r: chamberRadius + 1,
-          fill: "none",
-          stroke: targetIso ? targetIso.stroke : "#475569",
-          "stroke-width": 2,
-          "stroke-dasharray": locked ? "none" : "5 4",
-          opacity: locked ? "0.9" : "0.65",
-        },
-        g
-      );
-
-      // Active Isotope Capsule
-      const cap = el("g", { class: "svg-capsule" }, g);
-      const capR = chamberRadius - 6;
-
-      el(
-        "circle",
-        {
-          cx: 0,
-          cy: 0,
-          r: capR,
-          fill: iso ? iso.color : "#334155",
-          "fill-opacity": "0.24",
-          stroke: iso ? iso.stroke : "#94a3b8",
-          "stroke-width": 2.2,
-        },
-        cap
-      );
-      el(
-        "circle",
-        {
-          cx: 0,
-          cy: 0,
-          r: capR - 5,
-          fill: iso ? iso.color : "#334155",
-          "fill-opacity": "0.55",
-        },
-        cap
-      );
-
-      const sym = el(
-        "text",
-        { x: 0, y: 2, "text-anchor": "middle", class: "svg-capsule-symbol" },
-        cap
-      );
-      sym.textContent = iso ? iso.symbol : currentIsoId;
-
-      const mass = el(
-        "text",
-        { x: 0, y: 14, "text-anchor": "middle", class: "svg-capsule-mass" },
-        cap
-      );
-      mass.textContent = iso ? "A=" + iso.mass : "";
-
-      // Target label badge below chamber
-      if (showTarget) {
-        const tagY = chamberRadius + 17;
-        const tag = el("g", { class: "svg-chamber-target-tag" }, g);
-        const tagText = locked ? "LOCK " + targetIsoId : "REQ " + targetIsoId;
-        const tw = Math.max(52, tagText.length * 5.6 + 10);
-        el("rect", { x: -tw / 2, y: tagY - 8, width: tw, height: 15, rx: 4 }, tag);
-        const tt = el("text", { x: 0, y: tagY + 2.5, "text-anchor": "middle" }, tag);
-        tt.textContent = tagText;
+      ctx.save();
+      roundedRectPath(ctx, op.ui.x - w / 2, op.ui.y - h / 2, w, h, 14);
+      ctx.fillStyle = isHinted ? "#2d200a" : isHighlighted ? "#122e42" : "#101f2f";
+      ctx.fill();
+      ctx.lineWidth = isHighlighted || isHinted ? 2 : 1.5;
+      ctx.strokeStyle = stroke;
+      if (isHighlighted || isHinted) {
+        ctx.shadowColor = stroke;
+        ctx.shadowBlur = 11;
       }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
 
-      // Small chamber index above socket
-      const idxTxt = el(
-        "text",
-        { x: 0, y: -(chamberRadius + 11), "text-anchor": "middle", class: "svg-chamber-index" },
-        g
-      );
-      idxTxt.textContent = ch.label;
+      ctx.font = "700 10px " + MONO;
+      ctx.fillStyle = isHinted ? "#fde68a" : isHighlighted ? "#ffffff" : "#bfe7ff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, op.ui.x, op.ui.y + 0.5);
+
+      ctxState.hitTargets.push({ opId: op.id, x: op.ui.x, y: op.ui.y, w: w, h: h });
+      ctx.restore();
     });
   }
 
-  function bindInteractive(node, opId, handlers) {
-    node.addEventListener("click", function () {
-      if (handlers.onApply) handlers.onApply(opId);
-    });
-    node.addEventListener("mouseenter", function () {
-      if (handlers.onHover) handlers.onHover(opId);
-    });
-    node.addEventListener("mouseleave", function () {
-      if (handlers.onHover) handlers.onHover(null);
-    });
-    node.addEventListener("keydown", function (evt) {
-      if (evt.key === "Enter" || evt.key === " ") {
-        evt.preventDefault();
-        if (handlers.onApply) handlers.onApply(opId);
+  /* ---------- LAYER 6: COLLECTOR SOCKETS & ANIMATED ISOTOPE CAPSULES ---------- */
+  function drawSockets(ctx, level, state, affectedIds, showTarget) {
+    const chamberRadius = level.chambers.length >= 8 ? 30 : 38;
+
+    level.chambers.forEach(function (ch, idx) {
+      const targetIsoId = level.target[idx];
+      const targetIso = G0841.ISOTOPES[targetIsoId];
+      const locked = state[idx] === targetIsoId;
+      const preview = affectedIds.has(idx);
+
+      ctx.save();
+      ctx.translate(ch.x, ch.y);
+
+      // Recessed outer collector socket well
+      ctx.beginPath();
+      ctx.arc(0, 0, chamberRadius + 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#08111a";
+      ctx.fill();
+      ctx.lineWidth = preview ? 3 : 2;
+      ctx.strokeStyle = locked ? "#34d399" : preview ? "#38bdf8" : "#2c465e";
+      if (locked) {
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 12;
+      } else if (preview) {
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 10;
       }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Target color ring collar
+      ctx.beginPath();
+      ctx.arc(0, 0, chamberRadius + 1, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = targetIso ? targetIso.stroke : "#64748b";
+      ctx.globalAlpha = locked ? 0.95 : 0.62;
+      if (!locked) ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+
+      // Chamber index label above socket
+      ctx.font = "700 8.5px " + MONO;
+      ctx.fillStyle = locked ? "#6ee7b7" : "#6c87a1";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ch.label, 0, -(chamberRadius + 14));
+
+      // Target requirement badge below socket
+      if (showTarget) {
+        const tagY = chamberRadius + 17;
+        const tagText = locked ? "LOCK " + targetIsoId : "REQ " + targetIsoId;
+        const tw = Math.max(54, tagText.length * 5.7 + 10);
+        roundedRectPath(ctx, -tw / 2, tagY - 7.5, tw, 15, 4);
+        ctx.fillStyle = locked ? "#0c241f" : "#0e1925";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = locked ? "rgba(52, 211, 153, 0.72)" : "#2a4158";
+        ctx.stroke();
+
+        ctx.font = "700 8.5px " + MONO;
+        ctx.fillStyle = locked ? "#6ee7b7" : "#9cb3c9";
+        ctx.fillText(tagText, 0, tagY + 0.5);
+      }
+
+      ctx.restore();
     });
+  }
+
+  function computeAnimatedPositions(level, now) {
+    const positions = level.chambers.map(function (c) {
+      return { x: c.x, y: c.y };
+    });
+    const anim = ctxState.anim;
+    if (!anim) return { positions: positions, usePrevIds: false };
+
+    const rawT = (now - anim.startMs) / anim.duration;
+    if (rawT >= 1) {
+      ctxState.anim = null;
+      return { positions: positions, usePrevIds: false };
+    }
+
+    const p = easeOutCubic(Math.max(0, rawT));
+    const op = anim.op;
+
+    if (op.kind === "rotate" && Array.isArray(op.cycle)) {
+      const c = op.cycle;
+      const ring = level.rings.find(function (r) { return r.id === op.ring; });
+      for (let i = 0; i < c.length; i++) {
+        const fromIdx = c[i];
+        const toIdx = c[(i + 1) % c.length];
+        const a = level.chambers[fromIdx];
+        const b = level.chambers[toIdx];
+        if (ring) {
+          const angA = Math.atan2(a.y - ring.cy, a.x - ring.cx);
+          let angB = Math.atan2(b.y - ring.cy, b.x - ring.cx);
+          let diff = angB - angA;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const ang = angA + diff * p;
+          positions[fromIdx] = {
+            x: ring.cx + ring.r * Math.cos(ang),
+            y: ring.cy + ring.r * Math.sin(ang),
+          };
+        } else {
+          positions[fromIdx] = {
+            x: a.x + (b.x - a.x) * p,
+            y: a.y + (b.y - a.y) * p,
+          };
+        }
+      }
+      return { positions: positions, usePrevIds: true };
+    }
+
+    if (Array.isArray(op.pairs)) {
+      op.pairs.forEach(function (pair) {
+        const a = level.chambers[pair[0]];
+        const b = level.chambers[pair[1]];
+        positions[pair[0]] = { x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
+        positions[pair[1]] = { x: b.x + (a.x - b.x) * p, y: b.y + (a.y - b.y) * p };
+      });
+      return { positions: positions, usePrevIds: true };
+    }
+
+    return { positions: positions, usePrevIds: false };
+  }
+
+  function drawCapsules(ctx, level, state, now) {
+    const chamberRadius = level.chambers.length >= 8 ? 30 : 38;
+    const capR = chamberRadius - 6;
+    const animInfo = computeAnimatedPositions(level, now);
+    const drawIds = animInfo.usePrevIds ? ctxState.anim.prevChambers : state;
+
+    for (let idx = 0; idx < level.chambers.length; idx++) {
+      const isoId = drawIds[idx];
+      const iso = G0841.ISOTOPES[isoId];
+      const pos = animInfo.positions[idx];
+      if (!iso) continue;
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+
+      // Soft ambient capsule glow
+      ctx.beginPath();
+      ctx.arc(0, 0, capR, 0, Math.PI * 2);
+      ctx.fillStyle = iso.color;
+      ctx.globalAlpha = 0.24;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = iso.stroke;
+      ctx.stroke();
+
+      // Inner pressurized capsule core
+      ctx.beginPath();
+      ctx.arc(0, 0, capR - 5, 0, Math.PI * 2);
+      ctx.fillStyle = iso.color;
+      ctx.globalAlpha = 0.62;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Specular highlight arc
+      ctx.beginPath();
+      ctx.arc(-4, -5, capR - 11, Math.PI * 1.05, Math.PI * 1.65);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Symbol & mass number
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = (capR < 26 ? "800 13.5px " : "800 16px ") + MONO;
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(iso.symbol, 0, -2);
+
+      ctx.font = (capR < 26 ? "700 7.5px " : "700 8.5px ") + MONO;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillText("A=" + iso.mass, 0, capR < 26 ? 9.5 : 11);
+
+      ctx.restore();
+    }
+  }
+
+  /* ---------- MAIN 60 FPS DRAW LOOP ---------- */
+  function drawFrame(now) {
+    const ctx = ctxState.ctx;
+    const level = ctxState.level;
+    if (!ctx || !level) return;
+
+    const t = (now - ctxState.startTime) / 1000;
+    const opts = ctxState.options || {};
+    const showTarget = opts.showTarget !== false;
+    const previewOpId = opts.previewOpId || ctxState.hoveredOpId || null;
+    const hintOpId = opts.hintOpId || null;
+    const solved = Boolean(opts.solved);
+
+    const previewOp = previewOpId
+      ? level.operators.find(function (op) { return op.id === previewOpId; })
+      : null;
+    const hintOp = hintOpId
+      ? level.operators.find(function (op) { return op.id === hintOpId; })
+      : null;
+    const affectedIds = previewOp
+      ? new Set(G0841.engine.getAffectedChambers(previewOp))
+      : new Set();
+
+    ctxState.hitTargets = [];
+    ctx.save();
+    ctx.setTransform(ctxState.dpr, 0, 0, ctxState.dpr, 0, 0);
+    ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+
+    drawContainmentEnvironment(ctx, t);
+    drawCyclotronZones(ctx, level, t, solved);
+    drawRingPathways(ctx, level, previewOp, hintOp, t);
+    drawTransferPathways(ctx, level, previewOpId, hintOpId, t);
+    drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
+    drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
+    drawCapsules(ctx, level, ctxState.chambers, now);
+
+    ctx.restore();
+  }
+
+  function triggerAnimation(op, prevChambers) {
+    if (!op || !prevChambers) return;
+    ctxState.anim = {
+      op: op,
+      prevChambers: prevChambers.slice(),
+      startMs: performance.now(),
+      duration: 240,
+    };
+  }
+
+  function renderLevel(canvas, level, state, options, handlers) {
+    if (!canvas) return;
+    const wasSolved = ctxState.lastSolved;
+    const nowSolved = Boolean(options && options.solved);
+
+    if (ctxState.level !== level) {
+      ctxState.anim = null;
+    }
+    ctxState.level = level;
+    ctxState.chambers = state.slice();
+    ctxState.options = options || {};
+    ctxState.handlers = handlers || {};
+
+    if (nowSolved && !wasSolved) {
+      ctxState.solvePulseStart = performance.now();
+    }
+    ctxState.lastSolved = nowSolved;
+
+    setupCanvas(canvas);
   }
 
   G0841.renderer = {
     renderLevel: renderLevel,
+    triggerAnimation: triggerAnimation,
   };
 })(window);

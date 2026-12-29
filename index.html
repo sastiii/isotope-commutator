@@ -217,15 +217,22 @@
           </div>
 
           <div class="bench-canvas-wrap">
-            <svg
-              id="commutator-svg"
-              class="commutator-svg"
-              viewBox="0 0 600 600"
+            <canvas
+              id="cyclotron-canvas"
+              class="cyclotron-canvas"
+              width="600"
+              height="600"
               role="img"
-              aria-label="Interactive G0841 Isotope Commutator Manifold"
-            >
-              <!-- Populated dynamically by js/renderer.js -->
-            </svg>
+              aria-label="Interactive G0841 Cyclotron Containment 2D Game Canvas"
+            ></canvas>
+          </div>
+
+          <div class="zone-legend-bar" aria-label="Game Zones">
+            <span class="zone-key"><i class="zk-swatch zk-boundary"></i>Shield Boundary</span>
+            <span class="zone-key"><i class="zk-swatch zk-ring"></i>Beam Pathway</span>
+            <span class="zone-key"><i class="zk-swatch zk-gate"></i>Transfer Gate</span>
+            <span class="zone-key"><i class="zk-swatch zk-core"></i>Cyclotron Core</span>
+            <span class="zone-key"><i class="zk-swatch zk-lock"></i>Socket Lock</span>
           </div>
 
           <div class="alignment-bar-wrap">

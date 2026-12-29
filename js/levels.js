@@ -174,20 +174,20 @@
         "Separate the heavy actinides onto the Outer Ring and light/tracer nuclides onto the Inner Ring using dual rotors and North/South radial locks.",
       par: 8,
       rings: [
-        { id: "outer", cx: 300, cy: 300, r: 215, label: "OUTER" },
-        { id: "inner", cx: 300, cy: 300, r: 112, label: "INNER" },
+        { id: "outer", cx: 300, cy: 300, r: 198, label: "OUTER" },
+        { id: "inner", cx: 300, cy: 300, r: 96, label: "INNER" },
       ],
       chambers: [
         // Outer Ring (Actinides)
-        { id: 0, ...polar(300, 300, 215, 0), ring: "outer", label: "OUT-1" },
-        { id: 1, ...polar(300, 300, 215, 90), ring: "outer", label: "OUT-2" },
-        { id: 2, ...polar(300, 300, 215, 180), ring: "outer", label: "OUT-3" },
-        { id: 3, ...polar(300, 300, 215, 270), ring: "outer", label: "OUT-4" },
+        { id: 0, ...polar(300, 300, 198, 0), ring: "outer", label: "OUT-1" },
+        { id: 1, ...polar(300, 300, 198, 90), ring: "outer", label: "OUT-2" },
+        { id: 2, ...polar(300, 300, 198, 180), ring: "outer", label: "OUT-3" },
+        { id: 3, ...polar(300, 300, 198, 270), ring: "outer", label: "OUT-4" },
         // Inner Ring (Light & Tracer)
-        { id: 4, ...polar(300, 300, 112, 0), ring: "inner", label: "IN-1" },
-        { id: 5, ...polar(300, 300, 112, 90), ring: "inner", label: "IN-2" },
-        { id: 6, ...polar(300, 300, 112, 180), ring: "inner", label: "IN-3" },
-        { id: 7, ...polar(300, 300, 112, 270), ring: "inner", label: "IN-4" },
+        { id: 4, ...polar(300, 300, 96, 0), ring: "inner", label: "IN-1" },
+        { id: 5, ...polar(300, 300, 96, 90), ring: "inner", label: "IN-2" },
+        { id: 6, ...polar(300, 300, 96, 180), ring: "inner", label: "IN-3" },
+        { id: 7, ...polar(300, 300, 96, 270), ring: "inner", label: "IN-4" },
       ],
       target: [
         "U-235", "U-238", "Pu-239", "Th-232",
