@@ -1072,6 +1072,45 @@
     ctx.restore();
   }
 
+  /* ---------- LAYER 6A: STATIC LABORATORY PYLON OBSTACLES ---------- */
+  function drawStaticObstacles(ctx, level) {
+    if (!level || !Array.isArray(level.obstacles)) return;
+    level.obstacles.forEach(function (ob) {
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+
+      // Octagonal containment pylon
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + Math.PI / 8;
+        const px = ob.r * Math.cos(a);
+        const py = ob.r * Math.sin(a);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#111c28";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.stroke();
+
+      // Inner hazard core
+      ctx.beginPath();
+      ctx.arc(0, 0, ob.r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+      ctx.fill();
+
+      ctx.font = "700 7px " + MONO;
+      ctx.fillStyle = "#fcd34d";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ob.label || "PYLON", 0, 0);
+
+      ctx.restore();
+    });
+  }
+
   /* ---------- LAYER 6B: DECAYING PARTICLE TRAILS & CRYSTALLIZED OBSTACLES ---------- */
   function drawHazardTrails(ctx, player, t) {
     if (!player || !player.hazardNodes || !player.hazardNodes.length) return;
@@ -1382,6 +1421,7 @@
     drawDcCurrentFlow(ctx, level, dcActive, t);
     drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
+    drawStaticObstacles(ctx, level);
     drawCapsules(ctx, level, ctxState.chambers, now);
     drawDestinationPad(ctx, level, ctxState.chambers, dcActive, t);
     drawHazardTrails(ctx, ctxState.player, t);

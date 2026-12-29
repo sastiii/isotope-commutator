@@ -35,6 +35,11 @@
       par: 4,
       halfLifeSec: 180,
       destination: { x: 486, y: 486, r: 24, label: "EXIT PAD" },
+      obstacles: [
+        { id: "PYLON-W", x: 165, y: 390, r: 20, label: "PYLON" },
+        { id: "PYLON-E", x: 435, y: 390, r: 20, label: "PYLON" },
+        { id: "PYLON-N", x: 300, y: 205, r: 18, label: "PYLON" },
+      ],
       rings: [
         { id: "main", cx: 300, cy: 300, r: 165, label: "RING-A" },
       ],

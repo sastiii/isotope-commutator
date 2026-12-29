@@ -550,7 +550,7 @@
     } else if (appState.moves === 0) {
       dom.tutorialStepTag.textContent = "STEP 1 / 3";
       dom.tutorialStepText.textContent =
-        "Move with WASD/Arrows or click ↻ CW (1) to rotate the commutator rotor.";
+        "Move with WASD/Arrows around pylons. Your trail solidifies—press Q/Shift for Stealth to phase through!";
     } else if (appState.moves === 1) {
       dom.tutorialStepTag.textContent = "STEP 2 / 3";
       dom.tutorialStepText.textContent =

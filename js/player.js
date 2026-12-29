@@ -218,6 +218,12 @@
       const ch = level.chambers[i];
       obstacles.push({ id: ch.label, x: ch.x, y: ch.y, r: socketR });
     }
+    if (Array.isArray(level.obstacles)) {
+      for (let i = 0; i < level.obstacles.length; i++) {
+        const ob = level.obstacles[i];
+        obstacles.push({ id: ob.id || "OBS-" + i, x: ob.x, y: ob.y, r: ob.r });
+      }
+    }
     return obstacles;
   }
 
@@ -310,9 +316,8 @@
       player.stealthEnergy = Math.min(100, player.stealthEnergy + 18 * clampedDt);
     }
 
-    // Drop decaying particle trail nodes when moving outside Stealth (disabled in Level 1 tutorial room)
-    const allowHazards = !(level && level.isTutorial);
-    if (allowHazards && !player.stealthActive && Math.hypot(player.x - player.lastDropX, player.y - player.lastDropY) >= 26) {
+    // Drop decaying particle trail nodes when moving outside Stealth
+    if (!player.stealthActive && Math.hypot(player.x - player.lastDropX, player.y - player.lastDropY) >= 26) {
       player.hazardNodes.push({
         x: player.x,
         y: player.y,
