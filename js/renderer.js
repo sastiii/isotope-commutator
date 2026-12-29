@@ -1066,6 +1066,67 @@
     ctx.restore();
   }
 
+  /* ---------- LAYER 6B: DECAYING PARTICLE TRAILS & CRYSTALLIZED OBSTACLES ---------- */
+  function drawHazardTrails(ctx, player, t) {
+    if (!player || !player.hazardNodes || !player.hazardNodes.length) return;
+    const isStealth = Boolean(player.stealthActive);
+
+    for (let i = 0; i < player.hazardNodes.length; i++) {
+      const n = player.hazardNodes[i];
+      const isSolid = n.age >= n.solidAt;
+      const lifeLeft = Math.max(0, 1 - n.age / n.maxAge);
+      const fade = lifeLeft < 0.2 ? lifeLeft / 0.2 : 1;
+
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.globalAlpha = (isStealth && isSolid ? 0.38 : 0.92) * fade;
+
+      if (!isSolid) {
+        // Phase 1: Fresh glowing particle cloud (grace period before solidifying)
+        const charge = n.age / n.solidAt;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7 + Math.sin(t * 6 + i) * 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 0, n.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else {
+        // Phase 2: Solidified crystalline hazard obstacle
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3 + Math.PI / 6;
+          const px = n.r * Math.cos(a);
+          const py = n.r * Math.sin(a);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = isStealth ? "rgba(167, 139, 250, 0.16)" : "rgba(251, 113, 133, 0.24)";
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = isStealth ? "#a78bfa" : "#fb7185";
+        if (!isStealth) {
+          ctx.shadowColor = "#fb7185";
+          ctx.shadowBlur = 8;
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Remaining decay arc
+        ctx.beginPath();
+        ctx.arc(0, 0, n.r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lifeLeft);
+        ctx.strokeStyle = isStealth ? "rgba(167, 139, 250, 0.55)" : "rgba(245, 158, 11, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
   /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
   function drawPlayer(ctx, player, level, t) {
     if (!player) return;
@@ -1087,6 +1148,16 @@
     // Subtle proximity halo when near an interactable operator
     ctx.save();
     ctx.translate(player.x, player.y);
+    if (player.stealthActive) {
+      ctx.globalAlpha = 0.48;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.85)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     if (player.collisionFlash > 0.02) {
       ctx.beginPath();
@@ -1258,6 +1329,7 @@
     drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawCapsules(ctx, level, ctxState.chambers, now);
+    drawHazardTrails(ctx, ctxState.player, t);
     drawPlayer(ctx, ctxState.player, level, t);
 
     ctx.restore();

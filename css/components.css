@@ -328,6 +328,39 @@
   box-shadow: 0 0 8px #fb7185;
 }
 
+.hud-stealth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text-secondary);
+  transition: all var(--dur-fast) var(--ease-lab);
+  white-space: nowrap;
+}
+.hud-stealth-pill .stealth-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #64748b;
+}
+.hud-stealth-pill.is-stealth {
+  border-color: rgba(167, 139, 250, 0.7);
+  background: rgba(167, 139, 250, 0.18);
+  color: #ddd6fe;
+}
+.hud-stealth-pill.is-stealth .stealth-dot {
+  background: #a78bfa;
+  box-shadow: 0 0 8px #a78bfa;
+}
+
 .brush-switch-panel {
   display: flex;
   flex-direction: column;

@@ -46,6 +46,8 @@
     dom.hudBrushText = document.getElementById("hud-brush-text");
     dom.hudDcPill = document.getElementById("hud-dc-pill");
     dom.hudDcText = document.getElementById("hud-dc-text");
+    dom.hudStealthPill = document.getElementById("hud-stealth-pill");
+    dom.hudStealthText = document.getElementById("hud-stealth-text");
     dom.hudStatusPill = document.getElementById("hud-status-pill");
     dom.hudStatusLed = document.getElementById("hud-status-led");
     dom.hudStatusText = document.getElementById("hud-status-text");
@@ -90,6 +92,8 @@
     dom.statusHalfLifeBar = document.getElementById("status-halflife-bar");
     dom.statusDecayRate = document.getElementById("status-decay-rate");
     dom.statusDcFlow = document.getElementById("status-dc-flow");
+    dom.statusStealth = document.getElementById("status-stealth");
+    dom.statusHazards = document.getElementById("status-hazards");
     dom.statusStability = document.getElementById("status-stability");
     dom.statusStabilityBar = document.getElementById("status-stability-bar");
     dom.statusContainment = document.getElementById("status-containment");
@@ -177,6 +181,23 @@
         if (appState.halfLifeRemaining <= 0) {
           handleDecayFailure();
           return;
+        }
+      }
+
+      if (appState.player && dom.hudStealthPill && dom.hudStealthText) {
+        const stOn = appState.player.stealthActive;
+        const pctSt = Math.round(appState.player.stealthEnergy);
+        dom.hudStealthPill.classList.toggle("is-stealth", stOn);
+        dom.hudStealthText.textContent = (stOn ? "STEALTH ON " : "STEALTH ") + pctSt + "%";
+        if (dom.statusStealth) {
+          dom.statusStealth.textContent = (stOn ? "ACTIVE " : "") + pctSt + "%";
+          dom.statusStealth.className = stOn ? "accent-amber" : "accent-cyan";
+        }
+        if (dom.statusHazards) {
+          const solidCount = appState.player.hazardNodes.filter(function (n) {
+            return n.age >= n.solidAt;
+          }).length;
+          dom.statusHazards.textContent = String(solidCount);
         }
       }
 
@@ -537,6 +558,19 @@
     setBrushMode(appState.brushMode === "high" ? "zero" : "high");
   }
 
+  function toggleStealth() {
+    if (appState.view !== "game" || appState.solved || appState.decayed || !appState.player) return;
+    if (!appState.player.stealthActive && appState.player.stealthEnergy < 12) return;
+    appState.player.stealthActive = !appState.player.stealthActive;
+    G0841.audio.playClick();
+    addLog(
+      appState.player.stealthActive
+        ? "Stealth Cloak ENGAGED — trail emission suppressed, phasing obstacles."
+        : "Stealth Cloak DISENGAGED.",
+      "info"
+    );
+  }
+
   function toggleDcBreaker() {
     if (appState.view !== "game" || appState.solved || appState.decayed) return;
     appState.dcBreakerOpen = !appState.dcBreakerOpen;
@@ -838,6 +872,13 @@
       return;
     }
 
+    // Toggle Stealth Cloak (Q / Shift)
+    if ((evt.code === "KeyQ" || evt.key === "Shift") && !evt.repeat) {
+      evt.preventDefault();
+      toggleStealth();
+      return;
+    }
+
     // Toggle DC power breaker (C)
     if (evt.code === "KeyC" && !evt.repeat) {
       evt.preventDefault();
@@ -951,6 +992,7 @@
     });
     dom.hudBrushPill.addEventListener("click", toggleBrushMode);
     dom.hudDcPill.addEventListener("click", toggleDcBreaker);
+    dom.hudStealthPill.addEventListener("click", toggleStealth);
     dom.btnUndo.addEventListener("click", undoMove);
     dom.btnReset.addEventListener("click", resetLevel);
     dom.btnLevels.addEventListener("click", function () {

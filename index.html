@@ -66,6 +66,10 @@
           <span class="dc-dot"></span>
           <span id="hud-dc-text">DC ACTIVE</span>
         </button>
+        <button id="hud-stealth-pill" class="hud-stealth-pill" type="button" title="Toggle Stealth Cloak (Q / Shift)">
+          <span class="stealth-dot"></span>
+          <span id="hud-stealth-text">STEALTH 100%</span>
+        </button>
         <div class="hud-status-pill" id="hud-status-pill">
           <span id="hud-status-led" class="led led-idle"></span>
           <span id="hud-status-text">STANDBY</span>
@@ -353,6 +357,8 @@
             </div>
             <div class="status-sub-row">
               <span>DC Bus: <strong id="status-dc-flow" class="accent-teal">ACTIVE (24.0 A)</strong></span>
+              <span>Stealth: <strong id="status-stealth" class="accent-cyan">100%</strong></span>
+              <span>Hazards: <strong id="status-hazards">0</strong></span>
               <span>Containment: <strong id="status-containment" class="accent-cyan">STANDBY</strong></span>
               <span>Last Pulse: <strong id="status-last-op">NONE</strong></span>
               <span id="status-efficiency" class="status-tile-sub">Ready</span>
@@ -394,7 +400,7 @@
       <span class="footer-sep">&bull;</span>
       <span>MODE: PERMUTATION CALIBRATION</span>
       <span class="footer-sep">&bull;</span>
-      <span>KEYS: <kbd>WASD / ARROWS</kbd> MOVE &bull; <kbd>E / SPACE</kbd> INTERACT &bull; <kbd>F</kbd> BRUSHES &bull; <kbd>C</kbd> DC BUS &bull; <kbd>1–6</kbd> OPS &bull; <kbd>H</kbd> HINT &bull; <kbd>Z</kbd> UNDO &bull; <kbd>R</kbd> RESET</span>
+      <span>KEYS: <kbd>WASD / ARROWS</kbd> MOVE &bull; <kbd>Q / SHIFT</kbd> STEALTH &bull; <kbd>E / SPACE</kbd> INTERACT &bull; <kbd>F</kbd> BRUSHES &bull; <kbd>C</kbd> DC BUS &bull; <kbd>1–6</kbd> OPS</span>
     </footer>
   </div>
 

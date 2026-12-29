@@ -42,6 +42,11 @@
       lastBumpTime: 0,
       nearbyOpId: null,
       trail: [],
+      hazardNodes: [], // { x, y, age, solidAt, maxAge, r }
+      lastDropX: x,
+      lastDropY: y,
+      stealthActive: false,
+      stealthEnergy: 100, // 0..100
       keys: {
         up: false,
         down: false,
@@ -72,6 +77,11 @@
     player.collisionFlash = 0;
     player.nearbyOpId = null;
     player.trail = [];
+    player.hazardNodes = [];
+    player.lastDropX = player.x;
+    player.lastDropY = player.y;
+    player.stealthActive = false;
+    player.stealthEnergy = 100;
     player.keys.up = false;
     player.keys.down = false;
     player.keys.left = false;
@@ -287,6 +297,46 @@
     for (let i = 0; i < obstacles.length; i++) {
       if (resolveCircleObstacle(player, obstacles[i].x, obstacles[i].y, obstacles[i].r)) {
         hit = true;
+      }
+    }
+
+    // Update Stealth energy & suppress/phase-through decaying particle obstacles
+    if (player.stealthActive) {
+      player.stealthEnergy = Math.max(0, player.stealthEnergy - 28 * clampedDt);
+      if (player.stealthEnergy <= 0) {
+        player.stealthActive = false;
+      }
+    } else {
+      player.stealthEnergy = Math.min(100, player.stealthEnergy + 18 * clampedDt);
+    }
+
+    // Drop decaying particle trail nodes when moving outside Stealth
+    if (!player.stealthActive && Math.hypot(player.x - player.lastDropX, player.y - player.lastDropY) >= 26) {
+      player.hazardNodes.push({
+        x: player.x,
+        y: player.y,
+        age: 0,
+        solidAt: 1.4,
+        maxAge: 8.5,
+        r: 10,
+      });
+      player.lastDropX = player.x;
+      player.lastDropY = player.y;
+      if (player.hazardNodes.length > 28) player.hazardNodes.shift();
+    }
+
+    // Age trail nodes and collide with crystallized obstacles (unless in Stealth)
+    for (let i = player.hazardNodes.length - 1; i >= 0; i--) {
+      const node = player.hazardNodes[i];
+      node.age += clampedDt;
+      if (node.age >= node.maxAge) {
+        player.hazardNodes.splice(i, 1);
+        continue;
+      }
+      if (!player.stealthActive && node.age >= node.solidAt) {
+        if (resolveCircleObstacle(player, node.x, node.y, node.r)) {
+          hit = true;
+        }
       }
     }
 
