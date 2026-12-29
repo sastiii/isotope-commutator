@@ -1,0 +1,266 @@
+/* G0841 Isotope Commutator — Three Playable Level Definitions */
+(function (global) {
+  "use strict";
+
+  const G0841 = (global.G0841 = global.G0841 || {});
+
+  function polar(cx, cy, radius, angleDeg) {
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    return {
+      x: Math.round((cx + radius * Math.cos(rad)) * 10) / 10,
+      y: Math.round((cy + radius * Math.sin(rad)) * 10) / 10,
+    };
+  }
+
+  /**
+   * Each level defines:
+   * - chambers: array of { id, x, y, ring, label }
+   * - rings: visual guide rings { id, cx, cy, r, label }
+   * - target: target isotope id per chamber index
+   * - initial: scrambled starting isotope id per chamber index
+   * - operators: permutation operators executable via SVG schematic or keyboard
+   * - par: optimal move count (verified via BFS solver)
+   */
+  G0841.LEVELS = [
+    {
+      id: 1,
+      code: "CAL-01",
+      difficulty: "Calibration",
+      difficultyTone: "teal",
+      title: "Tritium Ring Calibration",
+      shortDesc: "4-chamber single manifold introducing rotary indexing and superconducting swap bridges.",
+      brief:
+        "Align the four light-series isotopes to their calibrated sockets using the central rotor and East/West gate bridges.",
+      par: 4,
+      rings: [
+        { id: "main", cx: 300, cy: 300, r: 165, label: "RING-A" },
+      ],
+      chambers: [
+        { id: 0, ...polar(300, 300, 165, 0), ring: "main", label: "CH-01" },
+        { id: 1, ...polar(300, 300, 165, 90), ring: "main", label: "CH-02" },
+        { id: 2, ...polar(300, 300, 165, 180), ring: "main", label: "CH-03" },
+        { id: 3, ...polar(300, 300, 165, 270), ring: "main", label: "CH-04" },
+      ],
+      target: ["H-3", "He-3", "Li-6", "Be-7"],
+      initial: ["Be-7", "Li-6", "He-3", "H-3"],
+      operators: [
+        {
+          id: "rot_cw",
+          key: "1",
+          label: "ROT-CW",
+          desc: "Rotate ring clockwise",
+          kind: "rotate",
+          ring: "main",
+          direction: "cw",
+          cycle: [0, 1, 2, 3],
+          ui: { x: 368, y: 300, text: "↻ CW" },
+        },
+        {
+          id: "rot_ccw",
+          key: "2",
+          label: "ROT-CCW",
+          desc: "Rotate ring counter-CW",
+          kind: "rotate",
+          ring: "main",
+          direction: "ccw",
+          cycle: [3, 2, 1, 0],
+          ui: { x: 232, y: 300, text: "↺ CCW" },
+        },
+        {
+          id: "swap_01",
+          key: "3",
+          label: "GATE A",
+          desc: "Swap CH-01 ↔ CH-02",
+          kind: "swap",
+          pairs: [[0, 1]],
+          ui: { pillText: "GATE A" },
+        },
+        {
+          id: "swap_23",
+          key: "4",
+          label: "GATE B",
+          desc: "Swap CH-03 ↔ CH-04",
+          kind: "swap",
+          pairs: [[2, 3]],
+          ui: { pillText: "GATE B" },
+        },
+      ],
+    },
+
+    {
+      id: 2,
+      code: "ISO-02",
+      difficulty: "Intermediate",
+      difficultyTone: "cyan",
+      title: "Carbon-Cobalt Phase Loop",
+      shortDesc: "6-chamber hexagonal loop adding a diametric central phase-cross inverter.",
+      brief:
+        "Stabilize six medium-series and tracer nuclides. Use the diametric Phase Cross beam to invert opposite sockets across the core.",
+      par: 6,
+      rings: [
+        { id: "hex", cx: 300, cy: 300, r: 190, label: "HEX-LOOP" },
+      ],
+      chambers: [
+        { id: 0, ...polar(300, 300, 190, 0), ring: "hex", label: "CH-01" },
+        { id: 1, ...polar(300, 300, 190, 60), ring: "hex", label: "CH-02" },
+        { id: 2, ...polar(300, 300, 190, 120), ring: "hex", label: "CH-03" },
+        { id: 3, ...polar(300, 300, 190, 180), ring: "hex", label: "CH-04" },
+        { id: 4, ...polar(300, 300, 190, 240), ring: "hex", label: "CH-05" },
+        { id: 5, ...polar(300, 300, 190, 300), ring: "hex", label: "CH-06" },
+      ],
+      target: ["C-12", "C-14", "N-15", "O-18", "F-19", "Co-60"],
+      initial: ["O-18", "C-12", "Co-60", "F-19", "C-14", "N-15"],
+      operators: [
+        {
+          id: "rot_cw",
+          key: "1",
+          label: "HEX-CW",
+          desc: "Rotate hex clockwise",
+          kind: "rotate",
+          ring: "hex",
+          direction: "cw",
+          cycle: [0, 1, 2, 3, 4, 5],
+          ui: { x: 356, y: 238, text: "↻ CW" },
+        },
+        {
+          id: "rot_ccw",
+          key: "2",
+          label: "HEX-CCW",
+          desc: "Rotate hex counter-CW",
+          kind: "rotate",
+          ring: "hex",
+          direction: "ccw",
+          cycle: [5, 4, 3, 2, 1, 0],
+          ui: { x: 244, y: 238, text: "↺ CCW" },
+        },
+        {
+          id: "swap_01",
+          key: "3",
+          label: "BRIDGE α",
+          desc: "Swap CH-01 ↔ CH-02",
+          kind: "swap",
+          pairs: [[0, 1]],
+          ui: { pillText: "BR-α" },
+        },
+        {
+          id: "swap_34",
+          key: "4",
+          label: "BRIDGE β",
+          desc: "Swap CH-04 ↔ CH-05",
+          kind: "swap",
+          pairs: [[3, 4]],
+          ui: { pillText: "BR-β" },
+        },
+        {
+          id: "cross_03",
+          key: "5",
+          label: "PHASE-X",
+          desc: "Invert CH-01 ↔ CH-04",
+          kind: "cross",
+          pairs: [[0, 3]],
+          ui: { pillText: "PHASE-X", offsetY: 62 },
+        },
+      ],
+    },
+
+    {
+      id: 3,
+      code: "G0841-CORE",
+      difficulty: "Advanced",
+      difficultyTone: "amber",
+      title: "Dual-Ring Reactor Harmonic",
+      shortDesc: "8-chamber concentric dual manifold with counter-rotating rings and radial transfer locks.",
+      brief:
+        "Separate the heavy actinides onto the Outer Ring and light/tracer nuclides onto the Inner Ring using dual rotors and North/South radial locks.",
+      par: 8,
+      rings: [
+        { id: "outer", cx: 300, cy: 300, r: 215, label: "OUTER" },
+        { id: "inner", cx: 300, cy: 300, r: 112, label: "INNER" },
+      ],
+      chambers: [
+        // Outer Ring (Actinides)
+        { id: 0, ...polar(300, 300, 215, 0), ring: "outer", label: "OUT-1" },
+        { id: 1, ...polar(300, 300, 215, 90), ring: "outer", label: "OUT-2" },
+        { id: 2, ...polar(300, 300, 215, 180), ring: "outer", label: "OUT-3" },
+        { id: 3, ...polar(300, 300, 215, 270), ring: "outer", label: "OUT-4" },
+        // Inner Ring (Light & Tracer)
+        { id: 4, ...polar(300, 300, 112, 0), ring: "inner", label: "IN-1" },
+        { id: 5, ...polar(300, 300, 112, 90), ring: "inner", label: "IN-2" },
+        { id: 6, ...polar(300, 300, 112, 180), ring: "inner", label: "IN-3" },
+        { id: 7, ...polar(300, 300, 112, 270), ring: "inner", label: "IN-4" },
+      ],
+      target: [
+        "U-235", "U-238", "Pu-239", "Th-232",
+        "H-3", "He-3", "C-14", "Co-60",
+      ],
+      initial: [
+        "H-3", "U-235", "C-14", "Pu-239",
+        "Th-232", "Co-60", "U-238", "He-3",
+      ],
+      operators: [
+        {
+          id: "outer_cw",
+          key: "1",
+          label: "OUT-CW",
+          desc: "Outer ring clockwise",
+          kind: "rotate",
+          ring: "outer",
+          direction: "cw",
+          cycle: [0, 1, 2, 3],
+          ui: { x: 468, y: 120, text: "OUT ↻" },
+        },
+        {
+          id: "outer_ccw",
+          key: "2",
+          label: "OUT-CCW",
+          desc: "Outer ring counter-CW",
+          kind: "rotate",
+          ring: "outer",
+          direction: "ccw",
+          cycle: [3, 2, 1, 0],
+          ui: { x: 132, y: 120, text: "OUT ↺" },
+        },
+        {
+          id: "inner_cw",
+          key: "3",
+          label: "IN-CW",
+          desc: "Inner ring clockwise",
+          kind: "rotate",
+          ring: "inner",
+          direction: "cw",
+          cycle: [4, 5, 6, 7],
+          ui: { x: 344, y: 254, text: "IN ↻" },
+        },
+        {
+          id: "inner_ccw",
+          key: "4",
+          label: "IN-CCW",
+          desc: "Inner ring counter-CW",
+          kind: "rotate",
+          ring: "inner",
+          direction: "ccw",
+          cycle: [7, 6, 5, 4],
+          ui: { x: 256, y: 254, text: "IN ↺" },
+        },
+        {
+          id: "radial_n",
+          key: "5",
+          label: "RAD-N",
+          desc: "Transfer OUT-1 ↔ IN-1",
+          kind: "radial",
+          pairs: [[0, 4]],
+          ui: { pillText: "RAD-N" },
+        },
+        {
+          id: "radial_s",
+          key: "6",
+          label: "RAD-S",
+          desc: "Transfer OUT-3 ↔ IN-3",
+          kind: "radial",
+          pairs: [[2, 6]],
+          ui: { pillText: "RAD-S" },
+        },
+      ],
+    },
+  ];
+})(window);

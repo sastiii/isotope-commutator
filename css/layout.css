@@ -1,0 +1,285 @@
+/* G0841 Isotope Commutator — Responsive Layout Shell */
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px 20px 14px;
+  gap: 16px;
+}
+
+/* Header */
+.instrument-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  background: rgba(17, 26, 36, 0.88);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(8px);
+}
+
+.brand-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 2px 4px;
+  cursor: pointer;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease-lab);
+}
+.brand-button:hover {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.brand-badge {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  color: #06131f;
+  background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.brand-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.brand-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hud-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
+}
+
+.telemetry-cell {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 12px;
+  border-right: 1px solid var(--border-subtle);
+  min-width: 78px;
+  text-align: center;
+}
+.telemetry-cell:last-child {
+  border-right: 0;
+}
+.telemetry-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+.telemetry-value {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Main stage */
+.view-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Menu View */
+.menu-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  justify-content: center;
+  flex: 1;
+}
+
+.menu-hero {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 34px;
+}
+
+.level-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.level-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Active Game View */
+.game-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(310px, 0.85fr);
+  gap: 16px;
+  align-items: stretch;
+  flex: 1;
+}
+
+.bench-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 20px 18px;
+  gap: 12px;
+}
+
+.bench-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bench-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bench-indicators {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-canvas-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.06) 0%, rgba(10, 16, 23, 0.85) 70%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  min-height: 440px;
+  flex: 1;
+}
+
+.commutator-svg {
+  width: 100%;
+  max-width: 560px;
+  max-height: 540px;
+  height: auto;
+  display: block;
+  user-select: none;
+}
+
+.console-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.console-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.log-card {
+  flex: 1;
+  min-height: 150px;
+}
+
+/* Footer */
+.instrument-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 6px 12px;
+}
+
+.footer-sep {
+  opacity: 0.45;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1060px) {
+  .game-view {
+    grid-template-columns: 1fr;
+  }
+  .bench-canvas-wrap {
+    min-height: 360px;
+  }
+  .level-card-grid {
+    grid-template-columns: 1fr;
+  }
+  .menu-hero {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+  .hero-schematic {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 10px 12px;
+  }
+  .instrument-header {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hud-telemetry {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .telemetry-cell {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 6px;
+  }
+  .menu-hero {
+    padding: 20px;
+  }
+}

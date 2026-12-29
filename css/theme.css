@@ -1,0 +1,128 @@
+/* G0841 Isotope Commutator — Laboratory Design Tokens & Base Styles */
+
+:root {
+  /* Core laboratory slate palette */
+  --bg-bench: #0a1017;
+  --bg-surface: #111a24;
+  --bg-elevated: #162230;
+  --bg-inset: #0d151e;
+
+  /* Hairline instrument borders */
+  --border-subtle: #203042;
+  --border-strong: #2f465f;
+  --border-active: #38bdf8;
+
+  /* Typography */
+  --text-primary: #e4eef7;
+  --text-secondary: #98aec3;
+  --text-muted: #657c94;
+
+  /* Calibrated instrument signal colors */
+  --cyan: #38bdf8;
+  --cyan-soft: rgba(56, 189, 248, 0.14);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.15);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.15);
+  --violet: #a78bfa;
+  --rose: #fb7185;
+  --ok: #34d399;
+
+  /* Font stacks (zero external font dependencies) */
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+  /* Radii & elevation */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-btn-primary: 0 6px 18px rgba(56, 189, 248, 0.25);
+
+  /* Transitions */
+  --ease-lab: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-med: 240ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-bench);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-cyan {
+  color: var(--cyan);
+}
+
+.accent-cyan {
+  color: var(--cyan);
+}
+
+.accent-teal {
+  color: var(--teal);
+}
+
+.accent-amber {
+  color: var(--amber);
+}
+
+/* Precision drafting grid laboratory backdrop */
+.lab-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--bg-bench);
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
+    radial-gradient(circle at 82% 88%, rgba(45, 212, 191, 0.06), transparent 42%),
+    linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+}
+
+/* Custom subtle scrollbars for operation log */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cyan);
+}

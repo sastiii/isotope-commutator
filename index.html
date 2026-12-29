@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0841 // Isotope Commutator</title>
+  <meta
+    name="description"
+    content="G0841 Isotope Commutator — A precision laboratory permutation puzzle featuring three playable calibration levels."
+  />
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div class="lab-backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Laboratory Instrument Header -->
+    <header class="instrument-header">
+      <div class="brand-cluster">
+        <button id="btn-home" class="brand-button" type="button" title="Return to Protocol Select">
+          <span class="brand-badge">G0841</span>
+          <span class="brand-text">
+            <span class="brand-title">Isotope Commutator</span>
+            <span class="brand-sub">Nuclear Manifold Lab Bench</span>
+          </span>
+        </button>
+      </div>
+
+      <div id="hud-telemetry" class="hud-telemetry hidden" aria-live="polite">
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Protocol</span>
+          <span id="hud-level-code" class="telemetry-value accent-cyan">CAL-01</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Aligned</span>
+          <span id="hud-aligned" class="telemetry-value accent-teal">0 / 4</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Ops / Par</span>
+          <span id="hud-moves" class="telemetry-value">0 / 4</span>
+        </div>
+        <div class="telemetry-cell">
+          <span class="telemetry-label">Elapsed</span>
+          <span id="hud-timer" class="telemetry-value mono-tabular">00:00.0</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-sound" class="icon-btn" type="button" aria-pressed="true" title="Toggle Audio Feedback">
+          <span id="sound-icon" aria-hidden="true">SND ON</span>
+        </button>
+        <button id="btn-help" class="icon-btn" type="button" title="Protocol Reference">
+          <span>? HELP</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main View Container -->
+    <main class="view-stage">
+      <!-- TITLE / LEVEL SELECT VIEW -->
+      <section id="view-menu" class="menu-view" aria-label="Protocol Selection">
+        <div class="menu-hero panel">
+          <div class="menu-hero-copy">
+            <div class="status-pill">
+              <span class="led led-ok"></span>
+              <span>BENCH ONLINE &bull; CONTAINMENT NOMINAL</span>
+            </div>
+            <h1 class="hero-title">
+              Precision <span class="text-cyan">Isotope</span><br />Commutation Bench
+            </h1>
+            <p class="hero-desc">
+              Route each active nuclide capsule into its matching calibrated collector socket using rotary magnetic manifolds, superconducting gate bridges, and radial transfer locks.
+            </p>
+            <div class="hero-cta-row">
+              <button id="btn-start-primary" class="btn btn-primary btn-lg" type="button">
+                Begin Calibration
+              </button>
+              <button id="btn-menu-guide" class="btn btn-secondary btn-lg" type="button">
+                Lab Protocol
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-schematic" aria-hidden="true">
+            <svg viewBox="0 0 280 280" class="mini-schematic-svg">
+              <defs>
+                <radialGradient id="hero-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="140" cy="140" r="126" fill="url(#hero-glow)" />
+              <circle cx="140" cy="140" r="108" class="schem-ring-outer" />
+              <circle cx="140" cy="140" r="76" class="schem-ring-inner schem-spin-slow" />
+              <circle cx="140" cy="140" r="44" class="schem-ring-core schem-spin-reverse" />
+              <line x1="140" y1="22" x2="140" y2="258" class="schem-crosshair" />
+              <line x1="22" y1="140" x2="258" y2="140" class="schem-crosshair" />
+              <g class="schem-spin-slow" style="transform-origin: 140px 140px;">
+                <circle cx="140" cy="64" r="11" fill="#0d141c" stroke="#38bdf8" stroke-width="2" />
+                <circle cx="216" cy="140" r="11" fill="#0d141c" stroke="#2dd4bf" stroke-width="2" />
+                <circle cx="140" cy="216" r="11" fill="#0d141c" stroke="#f59e0b" stroke-width="2" />
+                <circle cx="64" cy="140" r="11" fill="#0d141c" stroke="#a78bfa" stroke-width="2" />
+              </g>
+              <circle cx="140" cy="140" r="18" fill="#13202d" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="140" y="144" text-anchor="middle" class="schem-label">G0841</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="level-grid-header">
+          <h2 class="section-kicker">Available Calibration Protocols</h2>
+          <span id="menu-progress-summary" class="progress-summary">0 / 3 Complete</span>
+        </div>
+
+        <div id="level-card-grid" class="level-card-grid">
+          <!-- Populated dynamically from js/levels.js -->
+        </div>
+      </section>
+
+      <!-- ACTIVE GAME BENCH VIEW -->
+      <section id="view-game" class="game-view hidden" aria-label="Active Calibration Bench">
+        <!-- Center Schematic Bench -->
+        <div class="bench-panel panel">
+          <div class="bench-topbar">
+            <div class="bench-meta">
+              <span id="bench-level-badge" class="badge badge-cyan">LVL 01</span>
+              <h2 id="bench-level-title" class="bench-title">Tritium Ring Calibration</h2>
+            </div>
+            <div class="bench-indicators">
+              <label class="toggle-chip" title="Overlay target nuclide codes inside each chamber">
+                <input id="toggle-target-overlay" type="checkbox" checked />
+                <span>Target Overlay</span>
+              </label>
+              <button id="btn-hint" class="btn btn-chip" type="button" title="Highlight optimal next operator (H)">
+                Hint
+              </button>
+            </div>
+          </div>
+
+          <div class="bench-canvas-wrap">
+            <svg
+              id="commutator-svg"
+              class="commutator-svg"
+              viewBox="0 0 600 600"
+              role="img"
+              aria-label="Interactive G0841 Isotope Commutator Manifold"
+            >
+              <!-- Populated dynamically by js/renderer.js -->
+            </svg>
+          </div>
+
+          <div class="alignment-bar-wrap">
+            <div class="alignment-bar-meta">
+              <span>Chamber Lock Alignment</span>
+              <span id="alignment-pct" class="mono-tabular">0%</span>
+            </div>
+            <div class="alignment-track">
+              <div id="alignment-fill" class="alignment-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Telemetry & Control Console -->
+        <aside class="console-column">
+          <!-- Mission Brief -->
+          <div class="panel console-card">
+            <div class="card-header">
+              <h3 class="card-title">Protocol Brief</h3>
+              <span id="console-par-pill" class="badge badge-slate">Par: 4</span>
+            </div>
+            <p id="console-brief" class="console-brief"></p>
+            <div id="isotope-legend" class="isotope-legend"></div>
+          </div>
+
+          <!-- Operator Controls -->
+          <div class="panel console-card">
+            <div class="card-header">
+              <h3 class="card-title">Commutator Operators</h3>
+              <span class="card-sub-hint">Click board or keys</span>
+            </div>
+            <div id="operator-deck" class="operator-deck">
+              <!-- Populated dynamically -->
+            </div>
+            <div class="utility-row">
+              <button id="btn-undo" class="btn btn-secondary" type="button" title="Undo last operation (Z)">
+                Undo <kbd>Z</kbd>
+              </button>
+              <button id="btn-reset" class="btn btn-secondary" type="button" title="Reset level (R)">
+                Reset <kbd>R</kbd>
+              </button>
+              <button id="btn-levels" class="btn btn-ghost" type="button">
+                Levels
+              </button>
+            </div>
+          </div>
+
+          <!-- Telemetry Event Log -->
+          <div class="panel console-card log-card">
+            <div class="card-header">
+              <h3 class="card-title">Operation Log</h3>
+              <span id="log-count" class="badge badge-slate">0 entries</span>
+            </div>
+            <ul id="operation-log" class="operation-log" aria-live="polite">
+              <!-- Populated dynamically -->
+            </ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <!-- Compact Lab Footer -->
+    <footer class="instrument-footer">
+      <span>APPARATUS: G0841-MK3</span>
+      <span class="footer-sep">&bull;</span>
+      <span>MODE: PERMUTATION CALIBRATION</span>
+      <span class="footer-sep">&bull;</span>
+      <span>KEYS: <kbd>1–6</kbd> OPERATORS &bull; <kbd>H</kbd> HINT &bull; <kbd>Z</kbd> UNDO &bull; <kbd>R</kbd> RESET</span>
+    </footer>
+  </div>
+
+  <!-- LEVEL COMPLETE MODAL -->
+  <div id="modal-complete" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+    <div class="modal-card panel">
+      <div class="status-pill status-pill-ok">
+        <span class="led led-ok"></span>
+        <span>CALIBRATION VERIFIED</span>
+      </div>
+      <h2 id="complete-title" class="modal-title">Protocol Complete</h2>
+      <p id="complete-subtitle" class="modal-subtitle">All isotopes locked within collector tolerances.</p>
+
+      <div class="stars-row" id="complete-stars" aria-label="Rating"></div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">Operations</span>
+          <span id="complete-ops" class="stat-value">4 / 4</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Elapsed</span>
+          <span id="complete-time" class="stat-value">00:12.4</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Grade</span>
+          <span id="complete-grade" class="stat-value accent-teal">S</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-complete-replay" class="btn btn-secondary" type="button">Replay</button>
+        <button id="btn-complete-menu" class="btn btn-ghost" type="button">Protocols</button>
+        <button id="btn-complete-next" class="btn btn-primary" type="button">Next Protocol</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROTOCOL REFERENCE / HELP MODAL -->
+  <div id="modal-help" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card panel modal-wide">
+      <div class="card-header">
+        <h2 id="help-title" class="modal-title">G0841 Protocol Reference</h2>
+        <button id="btn-close-help" class="icon-btn" type="button" aria-label="Close Help">ESC &times;</button>
+      </div>
+      <div class="help-grid">
+        <div class="help-item">
+          <span class="help-badge">01</span>
+          <div>
+            <h3>Objective</h3>
+            <p>Permute every active isotope capsule until it sits in the collector socket displaying the matching target collar label.</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge">02</span>
+          <div>
+            <h3>Rotary Manifolds</h3>
+            <p>Click the curved rotation controls (or hub arrows) to cycle all capsules on a ring clockwise or counter-clockwise by one chamber.</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge">03</span>
+          <div>
+            <h3>Gate Bridges &amp; Cross-Links</h3>
+            <p>Click any superconducting bridge between two chambers to swap those two isotopes directly. Radial bridges in Level 03 transfer between rings.</p>
+          </div>
+        </div>
+        <div class="help-item">
+          <span class="help-badge">04</span>
+          <div>
+            <h3>Efficiency Rating</h3>
+            <p>Every level has a mathematically verified optimal <strong>Par</strong>. Match or beat Par for a <strong>Grade S</strong> calibration certificate.</p>
+          </div>
+        </div>
+      </div>
+      <div class="help-shortcuts">
+        <span><kbd>1–6</kbd> Trigger Operator</span>
+        <span><kbd>H</kbd> Show Optimal Next Move</span>
+        <span><kbd>Z</kbd> Undo Move</span>
+        <span><kbd>R</kbd> Reset Protocol</span>
+        <span><kbd>Esc</kbd> Close Modal</span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-help-ok" class="btn btn-primary" type="button">Return to Bench</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ordered classic scripts so index.html works both over file:// and HTTP servers -->
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/isotopes.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

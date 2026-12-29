@@ -1,0 +1,580 @@
+/* G0841 Isotope Commutator — Main Application Controller */
+(function (global) {
+  "use strict";
+
+  const G0841 = (global.G0841 = global.G0841 || {});
+  const STORAGE_KEY = "g0841_isotope_commutator_progress_v1";
+
+  const dom = {};
+  const appState = {
+    view: "menu", // 'menu' | 'game'
+    levelIndex: 0,
+    level: null,
+    chambers: [],
+    history: [],
+    moves: 0,
+    solved: false,
+    showTarget: true,
+    previewOpId: null,
+    hintOpId: null,
+    timerRunning: false,
+    startTimeMs: 0,
+    elapsedMs: 0,
+    timerFrame: null,
+    logs: [],
+    progress: {},
+  };
+
+  function cacheDom() {
+    dom.hudTelemetry = document.getElementById("hud-telemetry");
+    dom.hudLevelCode = document.getElementById("hud-level-code");
+    dom.hudAligned = document.getElementById("hud-aligned");
+    dom.hudMoves = document.getElementById("hud-moves");
+    dom.hudTimer = document.getElementById("hud-timer");
+
+    dom.btnHome = document.getElementById("btn-home");
+    dom.btnSound = document.getElementById("btn-sound");
+    dom.soundIcon = document.getElementById("sound-icon");
+    dom.btnHelp = document.getElementById("btn-help");
+
+    dom.viewMenu = document.getElementById("view-menu");
+    dom.viewGame = document.getElementById("view-game");
+    dom.btnStartPrimary = document.getElementById("btn-start-primary");
+    dom.btnMenuGuide = document.getElementById("btn-menu-guide");
+    dom.levelCardGrid = document.getElementById("level-card-grid");
+    dom.menuProgressSummary = document.getElementById("menu-progress-summary");
+
+    dom.benchLevelBadge = document.getElementById("bench-level-badge");
+    dom.benchLevelTitle = document.getElementById("bench-level-title");
+    dom.toggleTargetOverlay = document.getElementById("toggle-target-overlay");
+    dom.btnHint = document.getElementById("btn-hint");
+    dom.commutatorSvg = document.getElementById("commutator-svg");
+    dom.alignmentPct = document.getElementById("alignment-pct");
+    dom.alignmentFill = document.getElementById("alignment-fill");
+
+    dom.consoleParPill = document.getElementById("console-par-pill");
+    dom.consoleBrief = document.getElementById("console-brief");
+    dom.isotopeLegend = document.getElementById("isotope-legend");
+    dom.operatorDeck = document.getElementById("operator-deck");
+    dom.btnUndo = document.getElementById("btn-undo");
+    dom.btnReset = document.getElementById("btn-reset");
+    dom.btnLevels = document.getElementById("btn-levels");
+    dom.operationLog = document.getElementById("operation-log");
+    dom.logCount = document.getElementById("log-count");
+
+    dom.modalComplete = document.getElementById("modal-complete");
+    dom.completeTitle = document.getElementById("complete-title");
+    dom.completeSubtitle = document.getElementById("complete-subtitle");
+    dom.completeStars = document.getElementById("complete-stars");
+    dom.completeOps = document.getElementById("complete-ops");
+    dom.completeTime = document.getElementById("complete-time");
+    dom.completeGrade = document.getElementById("complete-grade");
+    dom.btnCompleteReplay = document.getElementById("btn-complete-replay");
+    dom.btnCompleteMenu = document.getElementById("btn-complete-menu");
+    dom.btnCompleteNext = document.getElementById("btn-complete-next");
+
+    dom.modalHelp = document.getElementById("modal-help");
+    dom.btnCloseHelp = document.getElementById("btn-close-help");
+    dom.btnHelpOk = document.getElementById("btn-help-ok");
+  }
+
+  function loadProgress() {
+    try {
+      const raw = global.localStorage.getItem(STORAGE_KEY);
+      appState.progress = raw ? JSON.parse(raw) : {};
+    } catch (_e) {
+      appState.progress = {};
+    }
+  }
+
+  function saveProgress() {
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState.progress));
+    } catch (_e) {
+      // ignore storage quota errors
+    }
+  }
+
+  function formatTime(ms) {
+    const totalSec = Math.max(0, ms) / 1000;
+    const mins = Math.floor(totalSec / 60);
+    const secs = Math.floor(totalSec % 60);
+    const tenths = Math.floor((totalSec * 10) % 10);
+    return (
+      String(mins).padStart(2, "0") +
+      ":" +
+      String(secs).padStart(2, "0") +
+      "." +
+      tenths
+    );
+  }
+
+  function startTimer() {
+    if (appState.timerRunning) return;
+    appState.timerRunning = true;
+    appState.startTimeMs = performance.now() - appState.elapsedMs;
+    const tick = function () {
+      if (!appState.timerRunning) return;
+      appState.elapsedMs = performance.now() - appState.startTimeMs;
+      dom.hudTimer.textContent = formatTime(appState.elapsedMs);
+      appState.timerFrame = requestAnimationFrame(tick);
+    };
+    appState.timerFrame = requestAnimationFrame(tick);
+  }
+
+  function stopTimer() {
+    appState.timerRunning = false;
+    if (appState.timerFrame) {
+      cancelAnimationFrame(appState.timerFrame);
+      appState.timerFrame = null;
+    }
+  }
+
+  function resetTimer() {
+    stopTimer();
+    appState.elapsedMs = 0;
+    dom.hudTimer.textContent = "00:00.0";
+  }
+
+  function addLog(message, tone) {
+    const entry = {
+      time: formatTime(appState.elapsedMs),
+      message: message,
+      tone: tone || "normal",
+    };
+    appState.logs.unshift(entry);
+    if (appState.logs.length > 40) appState.logs.pop();
+    renderLog();
+  }
+
+  function renderLog() {
+    dom.operationLog.innerHTML = "";
+    appState.logs.forEach(function (entry) {
+      const li = document.createElement("li");
+      li.className = "log-entry log-" + entry.tone;
+      const t = document.createElement("span");
+      t.className = "log-time";
+      t.textContent = "[" + entry.time + "]";
+      const msg = document.createElement("span");
+      msg.textContent = entry.message;
+      li.appendChild(t);
+      li.appendChild(msg);
+      dom.operationLog.appendChild(li);
+    });
+    dom.logCount.textContent =
+      appState.logs.length + (appState.logs.length === 1 ? " entry" : " entries");
+  }
+
+  function renderMenuCards() {
+    dom.levelCardGrid.innerHTML = "";
+    let completedCount = 0;
+
+    G0841.LEVELS.forEach(function (lvl, idx) {
+      const record = appState.progress[lvl.code];
+      if (record) completedCount++;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card panel";
+
+      const badgeClass =
+        lvl.difficultyTone === "teal"
+          ? "badge-teal"
+          : lvl.difficultyTone === "amber"
+          ? "badge-amber"
+          : "badge-cyan";
+
+      const starsHtml = record
+        ? "★".repeat(record.stars) + "☆".repeat(3 - record.stars)
+        : "☆☆☆";
+
+      card.innerHTML =
+        '<div class="level-card-top">' +
+        '<span class="badge ' + badgeClass + '">' + lvl.code + "</span>" +
+        '<span class="badge badge-slate">' + lvl.difficulty + "</span>" +
+        "</div>" +
+        '<h3 class="level-card-title">' + lvl.title + "</h3>" +
+        '<p class="level-card-desc">' + lvl.shortDesc + "</p>" +
+        '<div class="level-card-meta">' +
+        "<span>" + lvl.chambers.length + " CHAMBERS &bull; PAR " + lvl.par + "</span>" +
+        '<span class="level-card-stars" title="Best rating">' + starsHtml + "</span>" +
+        "</div>";
+
+      card.addEventListener("click", function () {
+        G0841.audio.playClick();
+        loadLevel(idx);
+      });
+
+      dom.levelCardGrid.appendChild(card);
+    });
+
+    dom.menuProgressSummary.textContent =
+      completedCount + " / " + G0841.LEVELS.length + " Complete";
+  }
+
+  function showMenu() {
+    stopTimer();
+    closeModals();
+    appState.view = "menu";
+    dom.viewMenu.classList.remove("hidden");
+    dom.viewGame.classList.add("hidden");
+    dom.hudTelemetry.classList.add("hidden");
+    renderMenuCards();
+  }
+
+  function loadLevel(index) {
+    const lvl = G0841.LEVELS[index];
+    if (!lvl) return;
+
+    closeModals();
+    appState.view = "game";
+    appState.levelIndex = index;
+    appState.level = lvl;
+    appState.chambers = G0841.engine.cloneState(lvl.initial);
+    appState.history = [];
+    appState.moves = 0;
+    appState.solved = false;
+    appState.previewOpId = null;
+    appState.hintOpId = null;
+    appState.logs = [];
+    resetTimer();
+
+    dom.viewMenu.classList.add("hidden");
+    dom.viewGame.classList.remove("hidden");
+    dom.hudTelemetry.classList.remove("hidden");
+
+    dom.hudLevelCode.textContent = lvl.code;
+    dom.benchLevelBadge.textContent = "LVL 0" + lvl.id;
+    dom.benchLevelTitle.textContent = lvl.title;
+    dom.consoleParPill.textContent = "Par: " + lvl.par;
+    dom.consoleBrief.textContent = lvl.brief;
+
+    renderLegend(lvl);
+    renderOperatorDeck(lvl);
+    addLog("Protocol " + lvl.code + " initialized (" + lvl.chambers.length + " chambers).", "info");
+    updateHudAndBoard();
+  }
+
+  function renderLegend(lvl) {
+    dom.isotopeLegend.innerHTML = "";
+    lvl.target.forEach(function (isoId) {
+      const iso = G0841.ISOTOPES[isoId];
+      const pill = document.createElement("span");
+      pill.className = "legend-pill";
+      const dot = document.createElement("span");
+      dot.className = "legend-dot";
+      dot.style.background = iso ? iso.stroke : "#94a3b8";
+      const label = document.createElement("span");
+      label.textContent = iso ? iso.id + " " + iso.name : isoId;
+      pill.appendChild(dot);
+      pill.appendChild(label);
+      dom.isotopeLegend.appendChild(pill);
+    });
+  }
+
+  function renderOperatorDeck(lvl) {
+    dom.operatorDeck.innerHTML = "";
+    lvl.operators.forEach(function (op) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "op-btn op-btn-" + op.kind;
+      btn.dataset.opId = op.id;
+      btn.innerHTML =
+        '<div class="op-btn-top">' +
+        '<span class="op-btn-label">' + op.label + "</span>" +
+        "<kbd>" + op.key + "</kbd>" +
+        "</div>" +
+        '<span class="op-btn-desc">' + op.desc + "</span>";
+
+      btn.addEventListener("click", function () {
+        applyOperatorById(op.id);
+      });
+      btn.addEventListener("mouseenter", function () {
+        setPreviewOp(op.id);
+      });
+      btn.addEventListener("mouseleave", function () {
+        setPreviewOp(null);
+      });
+
+      dom.operatorDeck.appendChild(btn);
+    });
+  }
+
+  function syncOperatorButtonStates() {
+    const buttons = dom.operatorDeck.querySelectorAll(".op-btn");
+    buttons.forEach(function (btn) {
+      const id = btn.dataset.opId;
+      btn.classList.toggle("is-active-preview", id === appState.previewOpId);
+      btn.classList.toggle("is-hinted", id === appState.hintOpId);
+    });
+  }
+
+  function setPreviewOp(opId) {
+    if (appState.previewOpId === opId) return;
+    appState.previewOpId = opId;
+    syncOperatorButtonStates();
+    drawBoard();
+  }
+
+  function drawBoard() {
+    if (!appState.level) return;
+    G0841.renderer.renderLevel(
+      dom.commutatorSvg,
+      appState.level,
+      appState.chambers,
+      {
+        showTarget: appState.showTarget,
+        previewOpId: appState.previewOpId,
+        hintOpId: appState.hintOpId,
+        solved: appState.solved,
+      },
+      {
+        onApply: applyOperatorById,
+        onHover: setPreviewOp,
+      }
+    );
+  }
+
+  function updateHudAndBoard() {
+    const lvl = appState.level;
+    const total = lvl.target.length;
+    const aligned = G0841.engine.countAligned(appState.chambers, lvl.target);
+    const pct = Math.round((aligned / total) * 100);
+
+    dom.hudAligned.textContent = aligned + " / " + total;
+    dom.hudMoves.textContent = appState.moves + " / " + lvl.par;
+    dom.alignmentPct.textContent = pct + "%";
+    dom.alignmentFill.style.width = pct + "%";
+    dom.btnUndo.disabled = appState.history.length === 0 || appState.solved;
+
+    syncOperatorButtonStates();
+    drawBoard();
+  }
+
+  function applyOperatorById(opId) {
+    if (appState.view !== "game" || appState.solved || !appState.level) return;
+    const op = appState.level.operators.find(function (item) { return item.id === opId; });
+    if (!op) return;
+
+    startTimer();
+    const prevAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
+    appState.history.push(G0841.engine.cloneState(appState.chambers));
+    appState.chambers = G0841.engine.applyOperator(appState.chambers, op);
+    appState.moves += 1;
+    appState.hintOpId = null;
+
+    const newAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);
+    const total = appState.level.target.length;
+
+    if (op.kind === "rotate") {
+      G0841.audio.playRotate();
+    } else {
+      G0841.audio.playSwap();
+    }
+
+    if (newAligned > prevAligned && newAligned < total) {
+      G0841.audio.playLock();
+    }
+
+    addLog(
+      op.label + " → " + newAligned + "/" + total + " aligned",
+      newAligned === total ? "ok" : newAligned > prevAligned ? "info" : "normal"
+    );
+
+    if (newAligned === total) {
+      handleLevelComplete();
+    } else {
+      updateHudAndBoard();
+    }
+  }
+
+  function undoMove() {
+    if (appState.view !== "game" || appState.solved || !appState.history.length) return;
+    appState.chambers = appState.history.pop();
+    appState.moves = Math.max(0, appState.moves - 1);
+    appState.hintOpId = null;
+    G0841.audio.playUndo();
+    addLog("Reverted previous operation.", "normal");
+    updateHudAndBoard();
+  }
+
+  function resetLevel() {
+    if (appState.view !== "game" || !appState.level) return;
+    G0841.audio.playClick();
+    loadLevel(appState.levelIndex);
+  }
+
+  function triggerHint() {
+    if (appState.view !== "game" || appState.solved || !appState.level) return;
+    const opId = G0841.engine.getNextHintOperatorId(appState.chambers, appState.level);
+    if (!opId) return;
+    const op = appState.level.operators.find(function (item) { return item.id === opId; });
+    appState.hintOpId = opId;
+    G0841.audio.playHint();
+    addLog("Suggested optimal step: " + (op ? op.label : opId), "hint");
+    syncOperatorButtonStates();
+    drawBoard();
+  }
+
+  function handleLevelComplete() {
+    stopTimer();
+    appState.solved = true;
+    appState.previewOpId = null;
+    appState.hintOpId = null;
+    updateHudAndBoard();
+    G0841.audio.playComplete();
+
+    const lvl = appState.level;
+    const perf = G0841.engine.evaluatePerformance(appState.moves, lvl.par);
+
+    const prev = appState.progress[lvl.code];
+    if (!prev || perf.stars > prev.stars || appState.moves < prev.bestMoves) {
+      appState.progress[lvl.code] = {
+        stars: prev ? Math.max(prev.stars, perf.stars) : perf.stars,
+        bestMoves: prev ? Math.min(prev.bestMoves, appState.moves) : appState.moves,
+        bestMs: prev ? Math.min(prev.bestMs, appState.elapsedMs) : appState.elapsedMs,
+      };
+      saveProgress();
+    }
+
+    const isLast = appState.levelIndex >= G0841.LEVELS.length - 1;
+    dom.completeTitle.textContent = isLast
+      ? "All G0841 Protocols Calibrated"
+      : lvl.code + " Calibrated";
+    dom.completeSubtitle.textContent = perf.label + " — collector locks verified.";
+    dom.completeOps.textContent = appState.moves + " / " + lvl.par;
+    dom.completeTime.textContent = formatTime(appState.elapsedMs);
+    dom.completeGrade.textContent = perf.grade;
+    dom.completeStars.innerHTML =
+      "<span>" + "★".repeat(perf.stars) + "</span>" +
+      '<span class="star-off">' + "★".repeat(3 - perf.stars) + "</span>";
+    dom.btnCompleteNext.textContent = isLast ? "Return to Bench" : "Next Protocol";
+
+    setTimeout(function () {
+      dom.modalComplete.classList.remove("hidden");
+    }, 340);
+  }
+
+  function openHelp() {
+    G0841.audio.playClick();
+    dom.modalHelp.classList.remove("hidden");
+  }
+
+  function closeModals() {
+    dom.modalComplete.classList.add("hidden");
+    dom.modalHelp.classList.add("hidden");
+  }
+
+  function handleKeydown(evt) {
+    if (evt.key === "Escape") {
+      if (!dom.modalHelp.classList.contains("hidden")) {
+        dom.modalHelp.classList.add("hidden");
+      }
+      return;
+    }
+
+    if (appState.view !== "game" || appState.solved) return;
+    if (!dom.modalHelp.classList.contains("hidden")) return;
+
+    const k = evt.key.toLowerCase();
+    if (k === "z") {
+      evt.preventDefault();
+      undoMove();
+      return;
+    }
+    if (k === "r") {
+      evt.preventDefault();
+      resetLevel();
+      return;
+    }
+    if (k === "h") {
+      evt.preventDefault();
+      triggerHint();
+      return;
+    }
+
+    const op = appState.level.operators.find(function (item) {
+      return item.key === evt.key;
+    });
+    if (op) {
+      evt.preventDefault();
+      applyOperatorById(op.id);
+    }
+  }
+
+  function bindEvents() {
+    dom.btnHome.addEventListener("click", function () {
+      G0841.audio.playClick();
+      showMenu();
+    });
+
+    dom.btnSound.addEventListener("click", function () {
+      const on = G0841.audio.toggle();
+      dom.btnSound.setAttribute("aria-pressed", String(on));
+      dom.soundIcon.textContent = on ? "SND ON" : "SND OFF";
+    });
+
+    dom.btnHelp.addEventListener("click", openHelp);
+    dom.btnMenuGuide.addEventListener("click", openHelp);
+    dom.btnCloseHelp.addEventListener("click", function () {
+      dom.modalHelp.classList.add("hidden");
+    });
+    dom.btnHelpOk.addEventListener("click", function () {
+      dom.modalHelp.classList.add("hidden");
+    });
+
+    dom.btnStartPrimary.addEventListener("click", function () {
+      G0841.audio.playClick();
+      loadLevel(0);
+    });
+
+    dom.toggleTargetOverlay.addEventListener("change", function (evt) {
+      appState.showTarget = evt.target.checked;
+      drawBoard();
+    });
+
+    dom.btnHint.addEventListener("click", triggerHint);
+    dom.btnUndo.addEventListener("click", undoMove);
+    dom.btnReset.addEventListener("click", resetLevel);
+    dom.btnLevels.addEventListener("click", function () {
+      G0841.audio.playClick();
+      showMenu();
+    });
+
+    dom.btnCompleteReplay.addEventListener("click", function () {
+      G0841.audio.playClick();
+      loadLevel(appState.levelIndex);
+    });
+    dom.btnCompleteMenu.addEventListener("click", function () {
+      G0841.audio.playClick();
+      showMenu();
+    });
+    dom.btnCompleteNext.addEventListener("click", function () {
+      G0841.audio.playClick();
+      if (appState.levelIndex < G0841.LEVELS.length - 1) {
+        loadLevel(appState.levelIndex + 1);
+      } else {
+        showMenu();
+      }
+    });
+
+    dom.modalHelp.addEventListener("click", function (evt) {
+      if (evt.target === dom.modalHelp) dom.modalHelp.classList.add("hidden");
+    });
+
+    global.addEventListener("keydown", handleKeydown);
+  }
+
+  function init() {
+    cacheDom();
+    loadProgress();
+    bindEvents();
+    renderMenuCards();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})(window);
