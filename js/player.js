@@ -336,19 +336,21 @@
       player.stealthEnergy = Math.min(100, player.stealthEnergy + 18 * clampedDt);
     }
 
-    // Drop decaying particle trail nodes when moving outside Stealth
-    if (!player.stealthActive && Math.hypot(player.x - player.lastDropX, player.y - player.lastDropY) >= 26) {
+    // Drop decaying particle trail nodes when moving outside Stealth (advanced timing in Level 3)
+    const isAdv = Boolean(level && level.id >= 3);
+    const dropDist = isAdv ? 22 : 26;
+    if (!player.stealthActive && Math.hypot(player.x - player.lastDropX, player.y - player.lastDropY) >= dropDist) {
       player.hazardNodes.push({
         x: player.x,
         y: player.y,
         age: 0,
-        solidAt: 1.4,
-        maxAge: 8.5,
-        r: 10,
+        solidAt: isAdv ? 1.05 : 1.4,
+        maxAge: isAdv ? 11.0 : 8.5,
+        r: isAdv ? 12 : 10,
       });
       player.lastDropX = player.x;
       player.lastDropY = player.y;
-      if (player.hazardNodes.length > 28) player.hazardNodes.shift();
+      if (player.hazardNodes.length > (isAdv ? 34 : 28)) player.hazardNodes.shift();
     }
 
     // Age trail nodes and collide with crystallized obstacles (unless in Stealth)
