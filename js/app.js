@@ -562,7 +562,38 @@
 
   function updateTutorialGuide(lvl, aligned, total) {
     if (!dom.tutorialGuideBox) return;
-    if (!lvl || !lvl.isTutorial) {
+    if (!lvl) {
+      dom.tutorialGuideBox.classList.add("hidden");
+      return;
+    }
+
+    // Show live multi-zone destination pad indicators for Levels 2 & 3
+    if (!lvl.isTutorial && Array.isArray(lvl.destinations) && lvl.destinations.length) {
+      dom.tutorialGuideBox.classList.remove("hidden");
+      const padStatus = lvl.destinations
+        .map(function (d) {
+          return d.label + (appState.visitedDests[d.label] ? " ✓" : " ○");
+        })
+        .join(" | ");
+      if (aligned < total) {
+        dom.tutorialStepTag.textContent = "OBJECTIVE";
+        dom.tutorialStepText.textContent =
+          "Align all " + total + " chambers, keep DC ACTIVE, then lock: " + padStatus;
+      } else if (!isDcActive()) {
+        dom.tutorialStepTag.textContent = "DC CHECK";
+        dom.tutorialStepText.textContent =
+          "Chambers aligned! Restore DC ACTIVE (F or C), then lock: " + padStatus;
+      } else {
+        dom.tutorialStepTag.textContent =
+          appState.destSyncRemaining > 0
+            ? "SYNC " + appState.destSyncRemaining.toFixed(1) + "s"
+            : "LOCK PADS";
+        dom.tutorialStepText.textContent = "Coordinate all zones: " + padStatus;
+      }
+      return;
+    }
+
+    if (!lvl.isTutorial) {
       dom.tutorialGuideBox.classList.add("hidden");
       return;
     }
