@@ -80,6 +80,9 @@
     dom.consoleParPill = document.getElementById("console-par-pill");
     dom.objectiveStateBadge = document.getElementById("objective-state-badge");
     dom.consoleBrief = document.getElementById("console-brief");
+    dom.tutorialGuideBox = document.getElementById("tutorial-guide-box");
+    dom.tutorialStepTag = document.getElementById("tutorial-step-tag");
+    dom.tutorialStepText = document.getElementById("tutorial-step-text");
     dom.isotopeLegend = document.getElementById("isotope-legend");
     dom.operatorDeck = document.getElementById("operator-deck");
     dom.btnBrushHigh = document.getElementById("btn-brush-high");
@@ -510,6 +513,31 @@
     return appState.brushMode === "high" && !appState.dcBreakerOpen;
   }
 
+  function updateTutorialGuide(lvl, aligned, total) {
+    if (!dom.tutorialGuideBox) return;
+    if (!lvl || !lvl.isTutorial) {
+      dom.tutorialGuideBox.classList.add("hidden");
+      return;
+    }
+    dom.tutorialGuideBox.classList.remove("hidden");
+    if (aligned === total) {
+      dom.tutorialStepTag.textContent = "COMPLETE";
+      dom.tutorialStepText.textContent = "All 4 isotopes aligned! Tutorial calibration complete.";
+    } else if (appState.moves === 0) {
+      dom.tutorialStepTag.textContent = "STEP 1 / 3";
+      dom.tutorialStepText.textContent =
+        "Move with WASD/Arrows or click ↻ CW (1) to rotate the commutator rotor.";
+    } else if (appState.moves === 1) {
+      dom.tutorialStepTag.textContent = "STEP 2 / 3";
+      dom.tutorialStepText.textContent =
+        "Use GATE A (3) or GATE B (4) to swap isotopes along the gate pathways.";
+    } else {
+      dom.tutorialStepTag.textContent = "STEP 3 / 3";
+      dom.tutorialStepText.textContent =
+        "Match every isotope to its REQ collar (" + aligned + "/" + total + " locked).";
+    }
+  }
+
   function syncBrushUi() {
     const isZero = appState.brushMode === "zero";
     const dcActive = isDcActive();
@@ -626,10 +654,11 @@
     dom.alignmentFill.style.width = pct + "%";
     dom.btnUndo.disabled = appState.history.length === 0 || appState.solved;
 
-    // Update live Objective checklist, brush UI & level pips
+    // Update live Objective checklist, brush UI, tutorial guide & level pips
     renderLevelPips(appState.levelIndex);
     renderLegend(lvl);
     syncBrushUi();
+    updateTutorialGuide(lvl, aligned, total);
 
     // Update top HUD status pill & Status Display panel
     const parDelta = appState.moves - lvl.par;

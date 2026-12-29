@@ -1059,6 +1059,21 @@ kbd {
   color: var(--text-secondary);
 }
 
+.tutorial-guide-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(45, 212, 191, 0.1);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+.tutorial-step-text {
+  font-size: 0.78rem;
+  color: #ccfbf1;
+  line-height: 1.35;
+}
+
 .isotope-legend {
   display: flex;
   flex-wrap: wrap;

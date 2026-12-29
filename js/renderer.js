@@ -286,7 +286,13 @@
     ctx.font = "700 8.5px " + MONO;
     ctx.fillStyle = "rgba(245, 158, 11, 0.72)";
     ctx.textAlign = "left";
-    ctx.fillText("ZONE-A // CONTAINMENT BOUNDARY", 38, 47);
+    ctx.fillText(
+      ctxState.level && ctxState.level.isTutorial
+        ? "ZONE-A // TUTORIAL BAY (SAFE)"
+        : "ZONE-A // CONTAINMENT BOUNDARY",
+      38,
+      47
+    );
 
     ctx.textAlign = "right";
     ctx.fillStyle = "rgba(125, 211, 252, 0.58)";

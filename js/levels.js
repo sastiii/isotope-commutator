@@ -25,14 +25,15 @@
     {
       id: 1,
       code: "CAL-01",
-      difficulty: "Calibration",
+      isTutorial: true,
+      difficulty: "Tutorial",
       difficultyTone: "teal",
       title: "Tritium Ring Calibration",
-      shortDesc: "4-chamber single manifold introducing rotary indexing and superconducting swap bridges.",
+      shortDesc: "Controlled tutorial room introducing commutator alignment, rotor movement, and simple pathways.",
       brief:
-        "Align the four light-series isotopes to their calibrated sockets. Flip brush contacts (F) to shift between precise HIGH-FRICTION (1-step) and ZERO-FRICTION mag-lev coasting (2-step).",
+        "Welcome to the G0841 Tutorial Bay. Practice rotating the ring and swapping along the two gate pathways until all four isotopes lock.",
       par: 4,
-      halfLifeSec: 90,
+      halfLifeSec: 180,
       rings: [
         { id: "main", cx: 300, cy: 300, r: 165, label: "RING-A" },
       ],
