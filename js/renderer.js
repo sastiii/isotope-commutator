@@ -21,6 +21,8 @@
     hoveredOpId: null,
     rafId: null,
     startTime: performance.now(),
+    lastFrameMs: performance.now(),
+    player: null,
     anim: null, // { op, prevChambers, startMs, duration }
     solvePulseStart: 0,
     lastSolved: false,
@@ -53,6 +55,7 @@
     }
 
     if (!ctxState.rafId) {
+      ctxState.lastFrameMs = performance.now();
       const loop = function (now) {
         drawFrame(now);
         ctxState.rafId = requestAnimationFrame(loop);
@@ -842,16 +845,151 @@
     }
   }
 
+  /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
+  function drawPlayer(ctx, player, level, t) {
+    if (!player) return;
+
+    const bob = player.moving ? Math.sin(player.stridePhase) : 0;
+    const idlePulse = 1 + 0.08 * Math.sin(t * 3.4);
+
+    // Subtle proximity halo when near an interactable operator
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    if (player.collisionFlash > 0.02) {
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7 + (1 - player.collisionFlash) * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(245, 158, 11, " + (player.collisionFlash * 0.85).toFixed(3) + ")";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    if (player.nearbyOpId) {
+      ctx.beginPath();
+      ctx.arc(0, 0, (player.radius + 9) * idlePulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Contact ground shadow
+    ctx.beginPath();
+    ctx.ellipse(0, 4, player.radius + 1, player.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.fill();
+
+    // Rotate avatar toward travel direction
+    ctx.save();
+    ctx.rotate(player.angle);
+
+    // Subtle forward heading beam cone
+    const cone = ctx.createRadialGradient(8, 0, 2, 16, 0, 26);
+    cone.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+    cone.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.arc(6, 0, 28, -0.45, 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated anti-static lab boots
+    const stepOffset = bob * 4.2;
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, -4 + stepOffset, -9.5, 7.5, 4.5, 2);
+    ctx.fill();
+    ctx.stroke();
+    roundedRectPath(ctx, -4 - stepOffset, 5, 7.5, 4.5, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rear coolant / telemetry backpack canisters
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#64748b";
+    roundedRectPath(ctx, -11.5, -7, 6, 14, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(-9.2, -3.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(-9.2, 3.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Suit torso / shoulder armor plates
+    ctx.fillStyle = "#dbeafe";
+    ctx.strokeStyle = "#0ea5e9";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 7.8, 10.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Helmet shell
+    ctx.fillStyle = "#f1f5f9";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(1.5, 0, 6.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing cyan HUD visor facing forward
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.arc(4.2, 0, 4.4, -Math.PI * 0.44, Math.PI * 0.44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.arc(5.4, -1.2, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore(); // end rotation
+
+    // Floating [E] interaction prompt badge above player when near a control
+    if (player.nearbyOpId && level) {
+      const op = level.operators.find(function (item) { return item.id === player.nearbyOpId; });
+      const label = "[E] " + (op ? op.label : "ACTIVATE");
+      ctx.font = "700 8px " + MONO;
+      const pw = Math.max(58, label.length * 5.2 + 12);
+      roundedRectPath(ctx, -pw / 2, -31, pw, 15, 4);
+      ctx.fillStyle = "rgba(8, 26, 36, 0.94)";
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#2dd4bf";
+      ctx.stroke();
+      ctx.fillStyle = "#99f6e4";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, 0, -23.5);
+    }
+
+    ctx.restore();
+  }
+
   /* ---------- MAIN 60 FPS DRAW LOOP ---------- */
   function drawFrame(now) {
     const ctx = ctxState.ctx;
     const level = ctxState.level;
     if (!ctx || !level) return;
 
+    const dt = (now - ctxState.lastFrameMs) / 1000;
+    ctxState.lastFrameMs = now;
+
+    // Step player movement & collision detection inside active game loop
+    if (ctxState.player && G0841.player) {
+      G0841.player.stepPlayer(ctxState.player, dt, level, now);
+    }
+
     const t = (now - ctxState.startTime) / 1000;
     const opts = ctxState.options || {};
     const showTarget = opts.showTarget !== false;
-    const previewOpId = opts.previewOpId || ctxState.hoveredOpId || null;
+    const nearbyOpId = ctxState.player ? ctxState.player.nearbyOpId : null;
+    const previewOpId = opts.previewOpId || ctxState.hoveredOpId || nearbyOpId || null;
     const hintOpId = opts.hintOpId || null;
     const solved = Boolean(opts.solved);
 
@@ -877,6 +1015,7 @@
     drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawCapsules(ctx, level, ctxState.chambers, now);
+    drawPlayer(ctx, ctxState.player, level, t);
 
     ctx.restore();
   }
@@ -903,6 +1042,9 @@
     ctxState.chambers = state.slice();
     ctxState.options = options || {};
     ctxState.handlers = handlers || {};
+    if (options && options.player) {
+      ctxState.player = options.player;
+    }
 
     if (nowSolved && !wasSolved) {
       ctxState.solvePulseStart = performance.now();

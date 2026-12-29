@@ -23,6 +23,7 @@
     timerFrame: null,
     logs: [],
     lastOpLabel: "NONE",
+    player: null,
     progress: {},
   };
 
@@ -241,6 +242,7 @@
   function showStart() {
     stopTimer();
     closeModals();
+    if (appState.player && G0841.player) G0841.player.clearKeys(appState.player);
     appState.view = "start";
     setBodyMode("start");
     dom.viewStart.classList.remove("hidden");
@@ -253,6 +255,7 @@
   function showLevels() {
     stopTimer();
     closeModals();
+    if (appState.player && G0841.player) G0841.player.clearKeys(appState.player);
     appState.view = "levels";
     setBodyMode("levels");
     dom.viewStart.classList.add("hidden");
@@ -286,6 +289,13 @@
     appState.hintOpId = null;
     appState.lastOpLabel = "NONE";
     appState.logs = [];
+    if (G0841.player) {
+      if (!appState.player) {
+        appState.player = G0841.player.createPlayer(lvl.spawn);
+      } else {
+        G0841.player.resetPlayer(appState.player, lvl.spawn);
+      }
+    }
     resetTimer();
 
     dom.viewStart.classList.add("hidden");
@@ -413,6 +423,7 @@
         previewOpId: appState.previewOpId,
         hintOpId: appState.hintOpId,
         solved: appState.solved,
+        player: appState.player,
       },
       {
         onApply: applyOperatorById,
@@ -645,6 +656,24 @@
     if (appState.view !== "game" || appState.solved) return;
     if (!dom.modalHelp.classList.contains("hidden")) return;
 
+    // Player movement keys (WASD / Arrow keys)
+    if (appState.player && G0841.player && G0841.player.setKey(appState.player, evt.code, true)) {
+      evt.preventDefault();
+      return;
+    }
+
+    // Interact with nearest commutator terminal (E / Space)
+    if (
+      !evt.repeat &&
+      (evt.code === "KeyE" || evt.code === "Space") &&
+      appState.player &&
+      appState.player.nearbyOpId
+    ) {
+      evt.preventDefault();
+      applyOperatorById(appState.player.nearbyOpId);
+      return;
+    }
+
     const k = evt.key.toLowerCase();
     if (k === "z") {
       evt.preventDefault();
@@ -668,6 +697,18 @@
     if (op) {
       evt.preventDefault();
       applyOperatorById(op.id);
+    }
+  }
+
+  function handleKeyup(evt) {
+    if (appState.player && G0841.player) {
+      G0841.player.setKey(appState.player, evt.code, false);
+    }
+  }
+
+  function handleWindowBlur() {
+    if (appState.player && G0841.player) {
+      G0841.player.clearKeys(appState.player);
     }
   }
 
@@ -742,6 +783,8 @@
     });
 
     global.addEventListener("keydown", handleKeydown);
+    global.addEventListener("keyup", handleKeyup);
+    global.addEventListener("blur", handleWindowBlur);
   }
 
   function init() {

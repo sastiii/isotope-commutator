@@ -384,6 +384,11 @@
   background: rgba(52, 211, 153, 0.45);
   border: 1px solid #34d399;
 }
+.zk-player {
+  background: #e2e8f0;
+  border: 1px solid #38bdf8;
+  border-radius: 50%;
+}
 
 .console-column {
   display: flex;
