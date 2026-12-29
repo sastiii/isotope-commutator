@@ -74,11 +74,96 @@
 .hud-telemetry {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
+  gap: 8px;
+  background: rgba(8, 15, 24, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.25);
   border-radius: var(--radius-md);
-  padding: 4px 8px;
+  padding: 5px 10px;
+  box-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.08), 0 0 18px rgba(14, 165, 233, 0.08);
+}
+
+.hud-level-module {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 12px 2px 6px;
+  border-right: 1px solid rgba(56, 189, 248, 0.18);
+  min-width: 118px;
+  gap: 2px;
+}
+.hud-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hud-level-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hud-pip {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: #1f3347;
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+.hud-pip.is-done {
+  background: var(--teal);
+  box-shadow: 0 0 6px rgba(45, 212, 191, 0.6);
+}
+.hud-pip.is-current {
+  background: var(--cyan);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+}
+.hud-level-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+.hud-level-total {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.hud-level-code {
+  margin-left: 4px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.hud-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  margin-left: 2px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  white-space: nowrap;
+}
+.hud-status-pill.state-locked {
+  color: var(--ok);
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+.hud-status-pill.state-warn {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-color: rgba(245, 158, 11, 0.4);
 }
 
 .telemetry-cell {
@@ -195,7 +280,7 @@
 /* Active Game View */
 .game-view {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(310px, 0.85fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.92fr);
   gap: 16px;
   align-items: stretch;
   flex: 1;
@@ -317,7 +402,20 @@
   .hud-telemetry {
     order: 3;
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
+  }
+  .hud-level-module {
+    border-right: 0;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 6px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  }
+  .hud-status-pill {
+    margin-left: auto;
   }
   .telemetry-cell {
     flex: 1;

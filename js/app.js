@@ -22,15 +22,21 @@
     elapsedMs: 0,
     timerFrame: null,
     logs: [],
+    lastOpLabel: "NONE",
     progress: {},
   };
 
   function cacheDom() {
     dom.hudTelemetry = document.getElementById("hud-telemetry");
+    dom.hudLevelNum = document.getElementById("hud-level-num");
+    dom.hudLevelPips = document.getElementById("hud-level-pips");
     dom.hudLevelCode = document.getElementById("hud-level-code");
     dom.hudAligned = document.getElementById("hud-aligned");
     dom.hudMoves = document.getElementById("hud-moves");
     dom.hudTimer = document.getElementById("hud-timer");
+    dom.hudStatusPill = document.getElementById("hud-status-pill");
+    dom.hudStatusLed = document.getElementById("hud-status-led");
+    dom.hudStatusText = document.getElementById("hud-status-text");
 
     dom.btnHome = document.getElementById("btn-home");
     dom.btnSound = document.getElementById("btn-sound");
@@ -58,12 +64,20 @@
     dom.alignmentFill = document.getElementById("alignment-fill");
 
     dom.consoleParPill = document.getElementById("console-par-pill");
+    dom.objectiveStateBadge = document.getElementById("objective-state-badge");
     dom.consoleBrief = document.getElementById("console-brief");
     dom.isotopeLegend = document.getElementById("isotope-legend");
     dom.operatorDeck = document.getElementById("operator-deck");
     dom.btnUndo = document.getElementById("btn-undo");
     dom.btnReset = document.getElementById("btn-reset");
     dom.btnLevels = document.getElementById("btn-levels");
+    dom.statusModeTag = document.getElementById("status-mode-tag");
+    dom.statusStability = document.getElementById("status-stability");
+    dom.statusStabilityBar = document.getElementById("status-stability-bar");
+    dom.statusContainment = document.getElementById("status-containment");
+    dom.statusEfficiency = document.getElementById("status-efficiency");
+    dom.statusLastOp = document.getElementById("status-last-op");
+    dom.statusParDelta = document.getElementById("status-par-delta");
     dom.operationLog = document.getElementById("operation-log");
     dom.logCount = document.getElementById("log-count");
 
@@ -270,6 +284,7 @@
     appState.solved = false;
     appState.previewOpId = null;
     appState.hintOpId = null;
+    appState.lastOpLabel = "NONE";
     appState.logs = [];
     resetTimer();
 
@@ -278,6 +293,8 @@
     dom.viewGame.classList.remove("hidden");
     dom.hudTelemetry.classList.remove("hidden");
 
+    if (dom.hudLevelNum) dom.hudLevelNum.textContent = String(lvl.id).padStart(2, "0");
+    renderLevelPips(index);
     dom.hudLevelCode.textContent = lvl.code;
     dom.benchLevelBadge.textContent = "LVL 0" + lvl.id;
     dom.benchLevelTitle.textContent = lvl.title;
@@ -290,20 +307,54 @@
     updateHudAndBoard();
   }
 
+  function renderLevelPips(activeIdx) {
+    if (!dom.hudLevelPips) return;
+    dom.hudLevelPips.innerHTML = "";
+    G0841.LEVELS.forEach(function (item, idx) {
+      const pip = document.createElement("span");
+      const done = Boolean(appState.progress[item.code]);
+      pip.className =
+        "hud-pip" +
+        (idx === activeIdx ? " is-current" : done ? " is-done" : "");
+      dom.hudLevelPips.appendChild(pip);
+    });
+  }
+
   function renderLegend(lvl) {
     dom.isotopeLegend.innerHTML = "";
-    lvl.target.forEach(function (isoId) {
+    lvl.target.forEach(function (isoId, idx) {
+      const ch = lvl.chambers[idx];
       const iso = G0841.ISOTOPES[isoId];
-      const pill = document.createElement("span");
-      pill.className = "legend-pill";
+      const locked = appState.chambers[idx] === isoId;
+
+      const chip = document.createElement("div");
+      chip.className = "target-chip" + (locked ? " is-locked" : "");
+
+      const left = document.createElement("div");
+      left.className = "target-chip-left";
+
       const dot = document.createElement("span");
       dot.className = "legend-dot";
       dot.style.background = iso ? iso.stroke : "#94a3b8";
-      const label = document.createElement("span");
-      label.textContent = iso ? iso.id + " " + iso.name : isoId;
-      pill.appendChild(dot);
-      pill.appendChild(label);
-      dom.isotopeLegend.appendChild(pill);
+
+      const slot = document.createElement("span");
+      slot.className = "target-chip-slot";
+      slot.textContent = (ch ? ch.label : "C" + (idx + 1)).replace("-", "") + ":";
+
+      const code = document.createElement("span");
+      code.className = "target-chip-iso";
+      code.textContent = isoId;
+
+      const state = document.createElement("span");
+      state.className = "target-chip-state";
+      state.textContent = locked ? "✓" : "○";
+
+      left.appendChild(dot);
+      left.appendChild(slot);
+      left.appendChild(code);
+      chip.appendChild(left);
+      chip.appendChild(state);
+      dom.isotopeLegend.appendChild(chip);
     });
   }
 
@@ -382,6 +433,84 @@
     dom.alignmentFill.style.width = pct + "%";
     dom.btnUndo.disabled = appState.history.length === 0 || appState.solved;
 
+    // Update live Objective checklist & level pips
+    renderLevelPips(appState.levelIndex);
+    renderLegend(lvl);
+
+    // Update top HUD status pill & Status Display panel
+    const parDelta = appState.moves - lvl.par;
+    const overPar = parDelta > 0;
+    const stability = appState.solved
+      ? 100
+      : Math.max(28, Math.min(100, 100 - Math.max(0, parDelta) * 12));
+
+    if (dom.hudStatusPill && dom.hudStatusLed && dom.hudStatusText) {
+      dom.hudStatusPill.classList.remove("state-locked", "state-warn");
+      dom.hudStatusLed.className = "led";
+      if (appState.solved) {
+        dom.hudStatusPill.classList.add("state-locked");
+        dom.hudStatusLed.classList.add("led-ok");
+        dom.hudStatusText.textContent = "LOCKED";
+      } else if (overPar) {
+        dom.hudStatusPill.classList.add("state-warn");
+        dom.hudStatusLed.classList.add("led-warn");
+        dom.hudStatusText.textContent = "OVER PAR";
+      } else if (appState.moves > 0) {
+        dom.hudStatusLed.classList.add("led-active");
+        dom.hudStatusText.textContent = "TUNING";
+      } else {
+        dom.hudStatusLed.classList.add("led-idle");
+        dom.hudStatusText.textContent = "STANDBY";
+      }
+    }
+
+    if (dom.objectiveStateBadge) {
+      dom.objectiveStateBadge.textContent = appState.solved ? "COMPLETE" : "ACTIVE";
+      dom.objectiveStateBadge.className =
+        "badge " + (appState.solved ? "badge-teal" : "badge-cyan");
+    }
+
+    if (dom.statusModeTag) {
+      dom.statusModeTag.textContent = appState.solved
+        ? "SYNCED"
+        : overPar
+        ? "DRIFT"
+        : "NOMINAL";
+      dom.statusModeTag.className =
+        "badge " + (overPar && !appState.solved ? "badge-amber" : "badge-teal");
+    }
+
+    if (dom.statusStability) {
+      dom.statusStability.textContent = stability + "%";
+      dom.statusStability.className =
+        "status-tile-val " + (stability < 70 ? "accent-amber" : "accent-teal");
+    }
+    if (dom.statusStabilityBar) {
+      dom.statusStabilityBar.style.width = stability + "%";
+      dom.statusStabilityBar.classList.toggle("is-warn", stability < 70);
+    }
+    if (dom.statusContainment) {
+      dom.statusContainment.textContent = appState.solved
+        ? "LOCKED"
+        : appState.moves > 0
+        ? "ACTIVE"
+        : "STANDBY";
+      dom.statusContainment.className =
+        "status-tile-val " + (appState.solved ? "accent-teal" : "accent-cyan");
+    }
+    if (dom.statusEfficiency) {
+      dom.statusEfficiency.textContent = appState.solved
+        ? "Target verified"
+        : aligned + " of " + total + " locked";
+    }
+    if (dom.statusLastOp) {
+      dom.statusLastOp.textContent = appState.lastOpLabel;
+    }
+    if (dom.statusParDelta) {
+      dom.statusParDelta.textContent =
+        "Par delta: " + (parDelta > 0 ? "+" + parDelta : parDelta);
+    }
+
     syncOperatorButtonStates();
     drawBoard();
   }
@@ -396,6 +525,7 @@
     appState.history.push(G0841.engine.cloneState(appState.chambers));
     appState.chambers = G0841.engine.applyOperator(appState.chambers, op);
     appState.moves += 1;
+    appState.lastOpLabel = op.label;
     appState.hintOpId = null;
 
     const newAligned = G0841.engine.countAligned(appState.chambers, appState.level.target);

@@ -20,23 +20,32 @@
   </div>
 
   <div class="app-shell">
-    <!-- Top Laboratory Instrument Header -->
+    <!-- Top Cyclotron Command HUD -->
     <header class="instrument-header">
       <div class="brand-cluster">
-        <button id="btn-home" class="brand-button" type="button" title="Return to Protocol Select">
+        <button id="btn-home" class="brand-button" type="button" title="Return to Title Screen">
           <span class="brand-badge">G0841</span>
           <span class="brand-text">
             <span class="brand-title">Isotope Commutator</span>
-            <span class="brand-sub">Nuclear Manifold Lab Bench</span>
+            <span class="brand-sub">Cyclotron Control Interface</span>
           </span>
         </button>
       </div>
 
       <div id="hud-telemetry" class="hud-telemetry hidden" aria-live="polite">
-        <div class="telemetry-cell">
-          <span class="telemetry-label">Protocol</span>
-          <span id="hud-level-code" class="telemetry-value accent-cyan">CAL-01</span>
+        <!-- Prominent Level Indicator -->
+        <div class="hud-level-module">
+          <div class="hud-level-row">
+            <span class="telemetry-label">Level</span>
+            <div id="hud-level-pips" class="hud-level-pips" aria-hidden="true"></div>
+          </div>
+          <div class="hud-level-value">
+            <span id="hud-level-num" class="accent-cyan">01</span>
+            <span class="hud-level-total">/ 03</span>
+            <span id="hud-level-code" class="hud-level-code">CAL-01</span>
+          </div>
         </div>
+
         <div class="telemetry-cell">
           <span class="telemetry-label">Aligned</span>
           <span id="hud-aligned" class="telemetry-value accent-teal">0 / 4</span>
@@ -49,13 +58,17 @@
           <span class="telemetry-label">Elapsed</span>
           <span id="hud-timer" class="telemetry-value mono-tabular">00:00.0</span>
         </div>
+        <div class="hud-status-pill" id="hud-status-pill">
+          <span id="hud-status-led" class="led led-idle"></span>
+          <span id="hud-status-text">STANDBY</span>
+        </div>
       </div>
 
       <div class="header-actions">
         <button id="btn-sound" class="icon-btn" type="button" aria-pressed="true" title="Toggle Audio Feedback">
           <span id="sound-icon" aria-hidden="true">SND ON</span>
         </button>
-        <button id="btn-help" class="icon-btn" type="button" title="Protocol Reference">
+        <button id="btn-help" class="icon-btn" type="button" title="Instructions &amp; Lab Protocol">
           <span>? HELP</span>
         </button>
       </div>
@@ -180,14 +193,17 @@
         </div>
       </section>
 
-      <!-- ACTIVE GAME BENCH VIEW -->
+      <!-- ACTIVE CYCLOTRON GAME INTERFACE -->
       <section id="view-game" class="game-view hidden" aria-label="Active Calibration Bench">
-        <!-- Center Schematic Bench -->
-        <div class="bench-panel panel">
+        <!-- Center Cyclotron Manifold Bench -->
+        <div class="bench-panel panel panel-bracketed">
           <div class="bench-topbar">
             <div class="bench-meta">
               <span id="bench-level-badge" class="badge badge-cyan">LVL 01</span>
-              <h2 id="bench-level-title" class="bench-title">Tritium Ring Calibration</h2>
+              <div class="bench-title-stack">
+                <h2 id="bench-level-title" class="bench-title">Tritium Ring Calibration</h2>
+                <span class="bench-sector-tag">SECTOR G0841 &bull; CYCLOTRON MANIFOLD</span>
+              </div>
             </div>
             <div class="bench-indicators">
               <label class="toggle-chip" title="Overlay target nuclide codes inside each chamber">
@@ -214,8 +230,8 @@
 
           <div class="alignment-bar-wrap">
             <div class="alignment-bar-meta">
-              <span>Chamber Lock Alignment</span>
-              <span id="alignment-pct" class="mono-tabular">0%</span>
+              <span>Cyclotron Beam Lock Alignment</span>
+              <span id="alignment-pct" class="mono-tabular accent-teal">0%</span>
             </div>
             <div class="alignment-track">
               <div id="alignment-fill" class="alignment-fill" style="width: 0%"></div>
@@ -223,23 +239,35 @@
           </div>
         </div>
 
-        <!-- Right Telemetry & Control Console -->
+        <!-- Right Column: Objective Panel, Operator Controls & Status Display -->
         <aside class="console-column">
-          <!-- Mission Brief -->
-          <div class="panel console-card">
+          <!-- Objective Panel -->
+          <div class="panel panel-bracketed console-card objective-card">
             <div class="card-header">
-              <h3 class="card-title">Protocol Brief</h3>
-              <span id="console-par-pill" class="badge badge-slate">Par: 4</span>
+              <div class="card-title-group">
+                <span class="card-dot dot-cyan"></span>
+                <h3 class="card-title">Mission Objective</h3>
+              </div>
+              <div class="objective-badges">
+                <span id="objective-state-badge" class="badge badge-cyan">ACTIVE</span>
+                <span id="console-par-pill" class="badge badge-slate">Par: 4</span>
+              </div>
             </div>
             <p id="console-brief" class="console-brief"></p>
-            <div id="isotope-legend" class="isotope-legend"></div>
+            <div class="target-matrix-wrap">
+              <span class="micro-label">Required Socket Locks</span>
+              <div id="isotope-legend" class="target-matrix"></div>
+            </div>
           </div>
 
           <!-- Operator Controls -->
-          <div class="panel console-card">
+          <div class="panel panel-bracketed console-card">
             <div class="card-header">
-              <h3 class="card-title">Commutator Operators</h3>
-              <span class="card-sub-hint">Click board or keys</span>
+              <div class="card-title-group">
+                <span class="card-dot dot-teal"></span>
+                <h3 class="card-title">Commutator Controls</h3>
+              </div>
+              <span class="card-sub-hint">Board click or keys</span>
             </div>
             <div id="operator-deck" class="operator-deck">
               <!-- Populated dynamically -->
@@ -257,15 +285,61 @@
             </div>
           </div>
 
-          <!-- Telemetry Event Log -->
-          <div class="panel console-card log-card">
+          <!-- Cyclotron Status Display -->
+          <div class="panel panel-bracketed console-card status-card">
             <div class="card-header">
-              <h3 class="card-title">Operation Log</h3>
-              <span id="log-count" class="badge badge-slate">0 entries</span>
+              <div class="card-title-group">
+                <span class="card-dot dot-amber"></span>
+                <h3 class="card-title">Status Display</h3>
+              </div>
+              <span id="status-mode-tag" class="badge badge-teal">NOMINAL</span>
             </div>
-            <ul id="operation-log" class="operation-log" aria-live="polite">
-              <!-- Populated dynamically -->
-            </ul>
+
+            <div class="status-metrics-grid">
+              <div class="status-tile">
+                <span class="micro-label">Field Stability</span>
+                <span id="status-stability" class="status-tile-val accent-teal">100%</span>
+                <div class="mini-meter">
+                  <div id="status-stability-bar" class="mini-meter-fill" style="width: 100%"></div>
+                </div>
+              </div>
+              <div class="status-tile">
+                <span class="micro-label">Containment</span>
+                <span id="status-containment" class="status-tile-val accent-cyan">STANDBY</span>
+                <span id="status-efficiency" class="status-tile-sub">Ready for pulse</span>
+              </div>
+              <div class="status-tile">
+                <span class="micro-label">Last Pulse</span>
+                <span id="status-last-op" class="status-tile-val">NONE</span>
+                <span id="status-par-delta" class="status-tile-sub">Par delta: 0</span>
+              </div>
+            </div>
+
+            <!-- Cyclotron Beam Waveform Monitor -->
+            <div class="waveform-strip" aria-hidden="true">
+              <svg viewBox="0 0 320 34" preserveAspectRatio="none" class="waveform-svg">
+                <line x1="0" y1="17" x2="320" y2="17" class="waveform-axis" />
+                <path
+                  d="M0,17 Q10,5 20,17 T40,17 T60,17 T80,17 T100,17 T120,17 T140,17 T160,17 T180,17 T200,17 T220,17 T240,17 T260,17 T280,17 T300,17 T320,17"
+                  class="waveform-line"
+                />
+                <path
+                  d="M0,17 Q16,2 32,17 T64,17 T96,17 T128,17 T160,17 T192,17 T224,17 T256,17 T288,17 T320,17"
+                  class="waveform-line-secondary"
+                />
+              </svg>
+              <span class="waveform-tag">RF-SYNC 48.2 MHz</span>
+            </div>
+
+            <div class="log-section">
+              <div class="log-header-row">
+                <span class="micro-label">Telemetry Log</span>
+                <span id="log-count" class="micro-count">0 entries</span>
+              </div>
+              <ul id="operation-log" class="operation-log" aria-live="polite">
+                <!-- Populated dynamically -->
+              </ul>
+            </div>
           </div>
         </aside>
       </section>

@@ -51,10 +51,14 @@
       ? new Set(G0841.engine.getAffectedChambers(previewOp))
       : new Set();
 
-    // Subtle calibration plate background
+    // Subtle calibration plate background & futuristic cyclotron Dee arcs
     const bgGroup = el("g", { class: "svg-layer-bg" }, svg);
     el("rect", { x: 8, y: 8, width: 584, height: 584, rx: 16, fill: "url(#bench-ticks)" }, bgGroup);
     el("circle", { cx: 300, cy: 300, r: 256, fill: "url(#chamber-core-glow)" }, bgGroup);
+    // Cyclotron Dee-electrode atmospheric arcs
+    el("path", { d: "M 294 62 A 238 238 0 0 0 294 538 Z", class: "svg-dee-arc" }, bgGroup);
+    el("path", { d: "M 306 62 A 238 238 0 0 1 306 538 Z", class: "svg-dee-arc" }, bgGroup);
+    el("circle", { cx: 300, cy: 300, r: 244, class: "svg-flux-ring" }, bgGroup);
     el("line", { x1: 300, y1: 28, x2: 300, y2: 572, stroke: "#182838", "stroke-width": 1 }, bgGroup);
     el("line", { x1: 28, y1: 300, x2: 572, y2: 300, stroke: "#182838", "stroke-width": 1 }, bgGroup);
     el(
@@ -160,27 +164,50 @@
 
     // Rotary controls on board
     const rotorGroup = el("g", { class: "svg-layer-rotors" }, svg);
-    // Center manifold nameplate
+    // Center cyclotron core readout
+    const alignedCount = G0841.engine.countAligned(state, level.target);
+    const corePct = Math.round((alignedCount / level.target.length) * 100);
     el(
       "circle",
-      { cx: 300, cy: 300, r: 22, fill: "#0e1924", stroke: "#263f57", "stroke-width": 1.5 },
+      {
+        cx: 300,
+        cy: 300,
+        r: 25,
+        fill: "#0c1723",
+        stroke: solved ? "#34d399" : "#2f5777",
+        "stroke-width": 1.8,
+      },
       rotorGroup
     );
     const coreTxt = el(
       "text",
       {
         x: 300,
-        y: 303,
+        y: 298,
         "text-anchor": "middle",
-        fill: "#657c94",
+        fill: solved ? "#6ee7b7" : "#7dd3fc",
         "font-family": "var(--font-mono)",
-        "font-size": 8,
+        "font-size": 7.5,
         "font-weight": 700,
         "letter-spacing": "0.08em",
       },
       rotorGroup
     );
     coreTxt.textContent = "G0841";
+    const coreSub = el(
+      "text",
+      {
+        x: 300,
+        y: 309,
+        "text-anchor": "middle",
+        fill: solved ? "#34d399" : "#98aec3",
+        "font-family": "var(--font-mono)",
+        "font-size": 8,
+        "font-weight": 700,
+      },
+      rotorGroup
+    );
+    coreSub.textContent = corePct + "%";
 
     level.operators.forEach(function (op) {
       if (op.kind !== "rotate" || !op.ui) return;
