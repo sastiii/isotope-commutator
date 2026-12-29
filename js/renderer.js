@@ -23,6 +23,7 @@
     startTime: performance.now(),
     lastFrameMs: performance.now(),
     player: null,
+    rotors: {}, // { [ringId]: { angle, vel } }
     anim: null, // { op, prevChambers, startMs, duration }
     solvePulseStart: 0,
     lastSolved: false,
@@ -403,11 +404,41 @@
     ctx.restore();
   }
 
-  /* ---------- LAYER 3: RING BEAM PATHWAYS ---------- */
-  function drawRingPathways(ctx, level, previewOp, hintOp, t) {
+  function stepRotors(level, dt, brushMode) {
+    if (!level || !level.rings) return;
+    const isZero = brushMode === "zero";
+    const clampedDt = Math.min(Math.max(dt, 0), 0.05);
+
+    level.rings.forEach(function (ring, idx) {
+      let r = ctxState.rotors[ring.id];
+      if (!r) {
+        r = { angle: 0, vel: 0 };
+        ctxState.rotors[ring.id] = r;
+      }
+
+      if (isZero) {
+        // Superconducting mag-lev: low damping + gentle continuous coast drift
+        const idleDrift = (idx % 2 === 0 ? 1 : -1) * 0.18;
+        r.vel += (idleDrift - r.vel) * Math.min(1, clampedDt * 1.4);
+      } else {
+        // High-friction carbon brushes: strong mechanical braking
+        r.vel *= Math.exp(-9.5 * clampedDt);
+        if (Math.abs(r.vel) < 0.01) r.vel = 0;
+      }
+
+      r.angle += r.vel * clampedDt;
+    });
+  }
+
+  /* ---------- LAYER 3: RING BEAM PATHWAYS & ROTATING COMMUTATOR ROTORS ---------- */
+  function drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t) {
+    const isZero = brushMode === "zero";
+
     level.rings.forEach(function (ring, rIdx) {
       const isHighlighted = previewOp && previewOp.kind === "rotate" && previewOp.ring === ring.id;
       const isHinted = hintOp && hintOp.kind === "rotate" && hintOp.ring === ring.id;
+      const rotor = ctxState.rotors[ring.id] || { angle: 0, vel: 0 };
+      const segCount = ring.r > 140 ? 24 : 16;
 
       ctx.save();
 
@@ -421,6 +452,23 @@
         ? "rgba(56, 189, 248, 0.16)"
         : "rgba(18, 36, 54, 0.85)";
       ctx.stroke();
+
+      // Rotating segmented conductive commutator bars
+      const segSpan = (Math.PI * 2) / segCount;
+      const barSpan = segSpan * 0.72;
+      for (let s = 0; s < segCount; s++) {
+        const a0 = rotor.angle + s * segSpan;
+        const a1 = a0 + barSpan;
+        ctx.beginPath();
+        ctx.arc(ring.cx, ring.cy, ring.r, a0, a1);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = isHinted
+          ? "rgba(245, 158, 11, 0.45)"
+          : isZero
+          ? "rgba(45, 212, 191, 0.28)"
+          : "rgba(217, 119, 6, 0.26)";
+        ctx.stroke();
+      }
 
       // Pathway outer/inner rail borders
       ctx.lineWidth = 1.2;
@@ -891,15 +939,18 @@
       ctx.fillStyle = color;
       ctx.fillRect(-8, 3.5, 16, 2.2);
 
-      // Animated high-friction carbon sparks OR zero-friction mag-lev field wave
+      // Animated high-friction carbon sparks (flare with rotor velocity) OR zero-friction mag-lev wave
+      const primaryRotor = ctxState.rotors[ring.id] || { vel: 0 };
+      const speedFactor = Math.min(1, Math.abs(primaryRotor.vel) / 3.5);
       if (!isZero) {
-        for (let s = 0; s < 2; s++) {
-          const sp = (t * 3.8 + idx * 1.1 + s * 0.5) % 1;
-          const sx = (s === 0 ? -1 : 1) * (8 + sp * 14);
-          const sy = 5 + Math.sin(sp * Math.PI) * 5;
+        const sparkCount = speedFactor > 0.15 ? 4 : 2;
+        for (let s = 0; s < sparkCount; s++) {
+          const sp = (t * (3.8 + speedFactor * 4.5) + idx * 1.1 + s * (1 / sparkCount)) % 1;
+          const sx = (s % 2 === 0 ? -1 : 1) * (8 + sp * (14 + speedFactor * 10));
+          const sy = 5 + Math.sin(sp * Math.PI) * (5 + speedFactor * 4);
           ctx.beginPath();
-          ctx.arc(sx, sy, 1.5 * (1 - sp * 0.6), 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(253, 224, 71, " + (1 - sp).toFixed(2) + ")";
+          ctx.arc(sx, sy, (1.5 + speedFactor * 0.9) * (1 - sp * 0.5), 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(253, 224, 71, " + ((0.65 + speedFactor * 0.35) * (1 - sp)).toFixed(2) + ")";
           ctx.fill();
         }
       } else {
@@ -1087,6 +1138,10 @@
     const opts = ctxState.options || {};
     const showTarget = opts.showTarget !== false;
     const brushMode = opts.brushMode === "zero" ? "zero" : "high";
+
+    // Step physical commutator rotors synced with brush friction mode
+    stepRotors(level, dt, brushMode);
+
     const halfLifePct = opts.halfLifePct != null ? opts.halfLifePct : 1;
     const nearbyOpId = ctxState.player ? ctxState.player.nearbyOpId : null;
     const rawPreview = opts.previewOpId || ctxState.hoveredOpId || nearbyOpId || null;
@@ -1112,7 +1167,7 @@
 
     drawContainmentEnvironment(ctx, t);
     drawCyclotronZones(ctx, level, t, solved);
-    drawRingPathways(ctx, level, previewOp, hintOp, t);
+    drawRingPathways(ctx, level, previewOp, hintOp, brushMode, t);
     drawTransferPathways(ctx, level, previewOpId, hintOpId, t);
     drawCoreAndRotors(ctx, level, ctxState.chambers, previewOpId, hintOpId, solved, t);
     drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
@@ -1125,12 +1180,20 @@
 
   function triggerAnimation(op, prevChambers, brushMode) {
     if (!op || !prevChambers) return;
+    const isZero = brushMode === "zero";
+    if (op.kind === "rotate" && op.ring) {
+      if (!ctxState.rotors[op.ring]) {
+        ctxState.rotors[op.ring] = { angle: 0, vel: 0 };
+      }
+      const dir = op.direction === "ccw" ? -1 : 1;
+      ctxState.rotors[op.ring].vel += dir * (isZero ? 6.2 : 4.2);
+    }
     ctxState.anim = {
       op: op,
       prevChambers: prevChambers.slice(),
-      brushMode: brushMode === "zero" ? "zero" : "high",
+      brushMode: isZero ? "zero" : "high",
       startMs: performance.now(),
-      duration: brushMode === "zero" && op.kind === "rotate" ? 310 : 240,
+      duration: isZero && op.kind === "rotate" ? 310 : 240,
     };
   }
 
