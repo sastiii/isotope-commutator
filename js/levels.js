@@ -34,6 +34,7 @@
         "Welcome to the G0841 Tutorial Bay. Practice rotating the ring and swapping along the two gate pathways until all four isotopes lock.",
       par: 4,
       halfLifeSec: 180,
+      destination: { x: 486, y: 486, r: 24, label: "EXIT PAD" },
       rings: [
         { id: "main", cx: 300, cy: 300, r: 165, label: "RING-A" },
       ],

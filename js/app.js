@@ -185,6 +185,20 @@
           handleDecayFailure();
           return;
         }
+
+        // Check physical destination pad completion (Level 1)
+        if (
+          appState.level.destination &&
+          appState.player &&
+          aligned === appState.level.target.length &&
+          isDcActive()
+        ) {
+          const d = appState.level.destination;
+          if (Math.hypot(appState.player.x - d.x, appState.player.y - d.y) <= d.r + 4) {
+            handleLevelComplete();
+            return;
+          }
+        }
       }
 
       if (appState.player && dom.hudStealthPill && dom.hudStealthText) {
@@ -521,8 +535,18 @@
     }
     dom.tutorialGuideBox.classList.remove("hidden");
     if (aligned === total) {
-      dom.tutorialStepTag.textContent = "COMPLETE";
-      dom.tutorialStepText.textContent = "All 4 isotopes aligned! Tutorial calibration complete.";
+      if (lvl.destination && !isDcActive()) {
+        dom.tutorialStepTag.textContent = "DC CHECK";
+        dom.tutorialStepText.textContent =
+          "Isotopes aligned! Restore DC ACTIVE (press F or C) then enter the EXIT PAD.";
+      } else if (lvl.destination) {
+        dom.tutorialStepTag.textContent = "EXIT PAD";
+        dom.tutorialStepText.textContent =
+          "All 4 isotopes aligned & DC active! Walk to the glowing EXIT PAD (SE).";
+      } else {
+        dom.tutorialStepTag.textContent = "COMPLETE";
+        dom.tutorialStepText.textContent = "All 4 isotopes aligned! Tutorial calibration complete.";
+      }
     } else if (appState.moves === 0) {
       dom.tutorialStepTag.textContent = "STEP 1 / 3";
       dom.tutorialStepText.textContent =
@@ -780,7 +804,13 @@
     );
 
     if (newAligned === total) {
-      handleLevelComplete();
+      if (!appState.level.destination) {
+        handleLevelComplete();
+      } else {
+        G0841.audio.playLock();
+        addLog("All sockets aligned! Maintain DC ACTIVE and reach the EXIT PAD.", "ok");
+        updateHudAndBoard();
+      }
     } else {
       updateHudAndBoard();
     }

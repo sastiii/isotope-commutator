@@ -1133,6 +1133,54 @@
     }
   }
 
+  /* ---------- LAYER 6C: CLEAR DESTINATION PAD (LEVEL 1 EXIT / LOCK ZONE) ---------- */
+  function drawDestinationPad(ctx, level, state, dcActive, t) {
+    if (!level || !level.destination) return;
+    const d = level.destination;
+    const aligned = G0841.engine.countAligned(state, level.target);
+    const ready = aligned === level.target.length && dcActive;
+    const pulse = 1 + 0.08 * Math.sin(t * 4.2);
+
+    ctx.save();
+    ctx.translate(d.x, d.y);
+
+    // Outer beacon ring when ready
+    if (ready) {
+      ctx.beginPath();
+      ctx.arc(0, 0, (d.r + 9) * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Pad base
+    ctx.beginPath();
+    ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+    ctx.fillStyle = ready ? "rgba(16, 62, 52, 0.85)" : "rgba(15, 25, 38, 0.85)";
+    ctx.fill();
+    ctx.lineWidth = ready ? 2.2 : 1.5;
+    ctx.strokeStyle = ready ? "#34d399" : "#334d66";
+    if (ready) {
+      ctx.shadowColor = "#34d399";
+      ctx.shadowBlur = 14;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Inner chevron / target icon
+    ctx.font = "700 8px " + MONO;
+    ctx.fillStyle = ready ? "#6ee7b7" : "#64748b";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(d.label || "EXIT PAD", 0, -4);
+
+    ctx.font = "700 7px " + MONO;
+    ctx.fillStyle = ready ? "#a7f3d0" : "#94a3b8";
+    ctx.fillText(ready ? "ENTER NOW" : aligned + "/" + level.target.length + " + DC", 0, 7);
+
+    ctx.restore();
+  }
+
   /* ---------- LAYER 7: CONTROLLABLE CYCLOTRON TECHNICIAN ---------- */
   function drawPlayer(ctx, player, level, t) {
     if (!player) return;
@@ -1335,6 +1383,7 @@
     drawBrushCalipers(ctx, level, brushMode, t, halfLifePct, brushHovered);
     drawSockets(ctx, level, ctxState.chambers, affectedIds, showTarget);
     drawCapsules(ctx, level, ctxState.chambers, now);
+    drawDestinationPad(ctx, level, ctxState.chambers, dcActive, t);
     drawHazardTrails(ctx, ctxState.player, t);
     drawPlayer(ctx, ctxState.player, level, t);
 
